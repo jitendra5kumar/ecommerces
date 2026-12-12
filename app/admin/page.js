@@ -1,0 +1,11 @@
+import { AdminClient } from '@/components/admin/AdminClient';
+
+export const metadata = {
+  title: 'Admin Studio Dashboard',
+  description:
+    'Manage Maison Véra products, categories, orders, customers, promo codes, inventory, and live storefront settings.',
+};
+
+export default function AdminPage() {
+  return <AdminClient />;
+}
