@@ -1,4 +1,6 @@
+import { Suspense } from 'react';
 import { AdminClient } from '@/components/admin/AdminClient';
+import { PageLoader } from '@/components/ui/LoadingState';
 
 export const metadata = {
   title: 'Admin Studio Dashboard',
@@ -7,5 +9,9 @@ export const metadata = {
 };
 
 export default function AdminPage() {
-  return <AdminClient />;
+  return (
+    <Suspense fallback={<PageLoader label="Loading Admin Studio..." />}>
+      <AdminClient />
+    </Suspense>
+  );
 }

@@ -99,13 +99,18 @@ export default function CheckoutPage() {
       cod: 'Concierge Cash / Card on Delivery',
     };
 
-    const created = placeOrder({
-      ...values,
-      paymentMethod,
-      paymentLabel: paymentLabels[paymentMethod],
-    });
-    setCompletedOrder(created);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    try {
+      const created = await placeOrder({
+        ...values,
+        sameAsShipping,
+        paymentMethod,
+        paymentLabel: paymentLabels[paymentMethod],
+      });
+      setCompletedOrder(created);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch {
+      // Error toast displayed by StoreContext if DB offline
+    }
   };
 
   // Order Confirmation View

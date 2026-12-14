@@ -193,13 +193,15 @@ export function Header() {
               <Search className="w-[18px] h-[18px] sm:w-5 sm:h-5" />
             </button>
 
-            <Link
-              href="/admin"
-              title="Admin Dashboard"
-              className="w-9 h-9 rounded-full items-center justify-center text-[#121212] hover:bg-[#F3EFEA] transition-colors hidden md:inline-flex shrink-0"
-            >
-              <LayoutDashboard className="w-5 h-5" />
-            </Link>
+            {user?.role === 'admin' && (
+              <Link
+                href="/admin"
+                title="Admin Dashboard"
+                className="w-9 h-9 rounded-full items-center justify-center text-[#121212] hover:bg-[#F3EFEA] transition-colors hidden md:inline-flex shrink-0"
+              >
+                <LayoutDashboard className="w-5 h-5" />
+              </Link>
+            )}
 
             <Link
               href={user ? '/account' : '/login'}
@@ -395,14 +397,16 @@ export function Header() {
                   </button>
                 </div>
 
-                <Link
-                  href="/admin"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-[#B8502E] hover:bg-[#FAF8F5]"
-                >
-                  <LayoutDashboard className="w-3.5 h-3.5 shrink-0" />
-                  <span>Open Admin Studio</span>
-                </Link>
+                {user?.role === 'admin' && (
+                  <Link
+                    href="/admin"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-[#B8502E] hover:bg-[#FAF8F5]"
+                  >
+                    <LayoutDashboard className="w-3.5 h-3.5 shrink-0" />
+                    <span>Open Admin Studio</span>
+                  </Link>
+                )}
               </div>
             </motion.aside>
           </div>

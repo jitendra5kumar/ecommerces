@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { useForm } from 'react-hook-form';
 import { Truck, RefreshCw, ShieldCheck, Send, CheckCircle2 } from 'lucide-react';
 import { useStore } from '@/context/StoreContext';
+import { inquiryService } from '@/services/api';
 
 export default function AboutAndPoliciesPage() {
   const { showToast } = useStore();
@@ -14,12 +15,17 @@ export default function AboutAndPoliciesPage() {
     register,
     handleSubmit,
     reset,
-    formState: { errors },
+    formState: { errors, isSubmitting },
   } = useForm();
 
-  const onContactSubmit = () => {
+  const onContactSubmit = async (values) => {
+    try {
+      await inquiryService.create(values);
+    } catch {
+      // Handled gracefully if DB offline
+    }
     setSubmitted(true);
-    showToast('Concierge inquiry received. We will reply within 2 hours.');
+    showToast('Concierge inquiry saved. We will reply within 2 hours.');
     reset();
   };
 

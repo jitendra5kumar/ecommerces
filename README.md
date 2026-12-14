@@ -43,5 +43,11 @@ Open `http://localhost:3000` in your browser.
 - `LUXE1000` — ₹1,000 flat discount on orders over ₹9,999
 - `FREESHIP` — Complimentary Express Shipping
 
-## Node.js & MongoDB Backend Integration
-Set `NEXT_PUBLIC_API_URL=http://localhost:5000/api` in `.env.local` to connect `services/api.js` (Axios client with JWT Bearer interceptor) directly to your Express + Mongoose REST API.
+## MongoDB Database Configuration
+All products, categories, orders, inventory adjustments, and newsletter subscribers are managed via **MongoDB + Mongoose** through Next.js App Router API routes (`/api/products`, `/api/products/[id]`, `/api/products/seed`, `/api/categories`, `/api/orders`, `/api/newsletter`).
+
+1. Open `.env.local` and set your MongoDB connection string (MongoDB Atlas or local MongoDB):
+   ```env
+   MONGODB_URI=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/maison-vera?retryWrites=true&w=majority
+   ```
+2. Visit `/admin` → **Products (CRUD)** to create, edit, restock, delete, or 1-click seed products directly into MongoDB.

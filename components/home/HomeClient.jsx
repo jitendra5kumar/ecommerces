@@ -26,6 +26,7 @@ import { CategoryCard } from '@/components/product/CategoryCard';
 import { Rating } from '@/components/ui/Rating';
 import { Newsletter } from '@/components/home/Newsletter';
 import { Button } from '@/components/ui/Buttons';
+import { ProductGridSkeleton } from '@/components/ui/LoadingState';
 import { formatPrice } from '@/utils/formatters';
 
 const HERO_SLIDES = [
@@ -101,18 +102,60 @@ const FEATURE_PILLARS = [
 ];
 
 export function HomeClient() {
-  const { products, categories, showToast } = useStore();
+  const {
+    products,
+    categories,
+    coupons,
+    settings,
+    dbSyncing,
+    hydrated,
+    showToast,
+  } = useStore();
   const [activeSlide, setActiveSlide] = useState(0);
   const [featuredTab, setFeaturedTab] = useState('all');
   const [countdown, setCountdown] = useState({ days: 4, hours: 14, mins: 38, secs: 45 });
 
+  // Build dynamic Hero Slides driven by MongoDB Settings, Categories & Featured Products
+  const dynamicSlides = useMemo(() => {
+    const firstSlide = {
+      id: 'slide-1',
+      eyebrow: settings?.heroEyebrow || HERO_SLIDES[0].eyebrow,
+      title: settings?.heroTitle || HERO_SLIDES[0].title,
+      subtitle: settings?.heroSubtitle || HERO_SLIDES[0].subtitle,
+      ctaPrimary: { label: 'Shop Collection', href: '/shop' },
+      ctaSecondary: categories[0]
+        ? { label: `Explore ${categories[0].name}`, href: `/shop?category=${categories[0].slug}` }
+        : HERO_SLIDES[0].ctaSecondary,
+      image: settings?.heroImage || HERO_SLIDES[0].image,
+      spotlightProduct: products[0] || null,
+    };
+
+    const catSlides = categories.slice(0, 2).map((cat, idx) => {
+      const catProduct = products.find((p) => p.category === cat.slug) || products[idx + 1] || null;
+      return {
+        id: `slide-cat-${cat.id}`,
+        eyebrow: `${settings?.storeName || 'MAISON VÉRA'} • ${cat.name}`,
+        title: cat.tagline || cat.name,
+        subtitle:
+          cat.description ||
+          `Explore curated ${cat.name.toLowerCase()} pieces crafted for enduring everyday style.`,
+        ctaPrimary: { label: `Shop ${cat.name}`, href: `/shop?category=${cat.slug}` },
+        ctaSecondary: { label: 'View Best Sellers', href: '/shop?sort=popular' },
+        image: cat.image || HERO_SLIDES[(idx + 1) % HERO_SLIDES.length].image,
+        spotlightProduct: catProduct,
+      };
+    });
+
+    return catSlides.length > 0 ? [firstSlide, ...catSlides] : [firstSlide];
+  }, [settings, categories, products]);
+
   // Auto-advance hero banner
   useEffect(() => {
     const timer = setInterval(() => {
-      setActiveSlide((prev) => (prev + 1) % HERO_SLIDES.length);
+      setActiveSlide((prev) => (prev + 1) % dynamicSlides.length);
     }, 6500);
     return () => clearInterval(timer);
-  }, []);
+  }, [dynamicSlides.length]);
 
   // Live seasonal countdown timer
   useEffect(() => {
@@ -127,7 +170,9 @@ export function HomeClient() {
     return () => clearInterval(interval);
   }, []);
 
-  const currentSlide = HERO_SLIDES[activeSlide];
+  const currentSlide = dynamicSlides[activeSlide % dynamicSlides.length] || dynamicSlides[0];
+  const activeCoupon = coupons.find((c) => c.active) || null;
+  const promoCodeLabel = activeCoupon?.code || settings?.promoCode || 'VERA20';
 
   const categoryCounts = useMemo(() => {
     const map = {};
@@ -138,20 +183,24 @@ export function HomeClient() {
   }, [products]);
 
   const featuredProducts = useMemo(() => {
-    const base = products.filter((p) => p.isFeatured);
-    if (featuredTab === 'all') return base.slice(0, 8);
-    return products.filter((p) => p.category === featuredTab).slice(0, 4);
+    if (featuredTab !== 'all') {
+      return products.filter((p) => p.category === featuredTab).slice(0, 8);
+    }
+    const flagged = products.filter((p) => p.isFeatured);
+    return (flagged.length > 0 ? flagged : products).slice(0, 8);
   }, [products, featuredTab]);
 
-  const bestSellers = useMemo(
-    () => products.filter((p) => p.isBestSeller).slice(0, 4),
-    [products]
-  );
+  const bestSellers = useMemo(() => {
+    const flagged = products.filter((p) => p.isBestSeller);
+    return (flagged.length > 0 ? flagged : products).slice(0, 4);
+  }, [products]);
 
-  const newArrivals = useMemo(
-    () => products.filter((p) => p.isNewArrival).slice(0, 4),
-    [products]
-  );
+  const newArrivals = useMemo(() => {
+    const flagged = products.filter((p) => p.isNewArrival);
+    return (flagged.length > 0 ? flagged : products).slice(0, 4);
+  }, [products]);
+
+  const isInitialLoading = !hydrated || (dbSyncing && products.length === 0 && categories.length === 0);
 
   return (
     <div className="overflow-hidden">
@@ -260,59 +309,67 @@ export function HomeClient() {
 
             {/* Spotlight Card + Carousel Controls */}
             <div className="lg:col-span-4 flex flex-col items-start lg:items-end justify-end gap-5">
-              <Link
-                href={`/product/${currentSlide.spotlightSlug}`}
-                className="group w-full sm:w-80 bg-white/12 hover:bg-white/18 backdrop-blur-xl border border-white/20 rounded-2xl p-4 transition-all flex items-center justify-between gap-4"
-              >
-                <div>
-                  <span className="text-[10px] uppercase tracking-[0.2em] text-[#E69A7E] font-semibold">
-                    Featured Piece
+              {currentSlide.spotlightProduct && (
+                <Link
+                  href={`/product/${currentSlide.spotlightProduct.slug}`}
+                  className="group w-full sm:w-80 bg-white/12 hover:bg-white/18 backdrop-blur-xl border border-white/20 rounded-2xl p-4 transition-all flex items-center justify-between gap-4"
+                >
+                  <div className="min-w-0">
+                    <span className="text-[10px] uppercase tracking-[0.2em] text-[#E69A7E] font-semibold">
+                      Featured Piece
+                    </span>
+                    <p className="text-sm font-semibold text-white mt-0.5 group-hover:underline truncate">
+                      {currentSlide.spotlightProduct.name}
+                    </p>
+                    <p className="text-xs text-white/75 mt-0.5">
+                      {formatPrice(currentSlide.spotlightProduct.price)} — Explore Piece
+                    </p>
+                  </div>
+                  <span className="w-9 h-9 rounded-full bg-white text-[#121212] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                    <ArrowUpRight className="w-4 h-4" />
                   </span>
-                  <p className="text-sm font-semibold text-white mt-0.5 group-hover:underline">
-                    {currentSlide.spotlightLabel}
-                  </p>
-                  <p className="text-xs text-white/75 mt-0.5">
-                    {formatPrice(currentSlide.spotlightPrice)} — Explore Piece
-                  </p>
-                </div>
-                <span className="w-9 h-9 rounded-full bg-white text-[#121212] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                  <ArrowUpRight className="w-4 h-4" />
-                </span>
-              </Link>
+                </Link>
+              )}
 
-              <div className="flex items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setActiveSlide((prev) => (prev - 1 + HERO_SLIDES.length) % HERO_SLIDES.length)
-                  }
-                  aria-label="Previous campaign slide"
-                  className="w-10 h-10 rounded-full border border-white/25 bg-white/10 hover:bg-white hover:text-[#121212] flex items-center justify-center transition-colors cursor-pointer"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                <div className="flex items-center gap-1.5 px-2">
-                  {HERO_SLIDES.map((s, idx) => (
-                    <button
-                      key={s.id}
-                      type="button"
-                      onClick={() => setActiveSlide(idx)}
-                      aria-label={`Slide ${idx + 1}`}
-                      className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                        idx === activeSlide ? 'w-8 bg-white' : 'w-2 bg-white/40'
-                      }`}
-                    />
-                  ))}
+              {dynamicSlides.length > 1 && (
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setActiveSlide(
+                        (prev) => (prev - 1 + dynamicSlides.length) % dynamicSlides.length
+                      )
+                    }
+                    aria-label="Previous campaign slide"
+                    className="w-10 h-10 rounded-full border border-white/25 bg-white/10 hover:bg-white hover:text-[#121212] flex items-center justify-center transition-colors cursor-pointer"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <div className="flex items-center gap-1.5 px-2">
+                    {dynamicSlides.map((s, idx) => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => setActiveSlide(idx)}
+                        aria-label={`Slide ${idx + 1}`}
+                        className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                          idx === activeSlide % dynamicSlides.length
+                            ? 'w-8 bg-white'
+                            : 'w-2 bg-white/40'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveSlide((prev) => (prev + 1) % dynamicSlides.length)}
+                    aria-label="Next campaign slide"
+                    className="w-10 h-10 rounded-full border border-white/25 bg-white/10 hover:bg-white hover:text-[#121212] flex items-center justify-center transition-colors cursor-pointer"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setActiveSlide((prev) => (prev + 1) % HERO_SLIDES.length)}
-                  aria-label="Next campaign slide"
-                  className="w-10 h-10 rounded-full border border-white/25 bg-white/10 hover:bg-white hover:text-[#121212] flex items-center justify-center transition-colors cursor-pointer"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
+              )}
             </div>
           </div>
         </div>
@@ -339,15 +396,27 @@ export function HomeClient() {
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {categories.map((cat) => (
-            <CategoryCard
-              key={cat.id}
-              category={cat}
-              productCount={categoryCounts[cat.slug] || 0}
-            />
-          ))}
-        </div>
+        {categories.length === 0 ? (
+          <div className="bg-white rounded-3xl border border-[#E6E1D9] p-10 text-center">
+            <p className="text-sm text-[#66625B]">
+              No categories in MongoDB yet. Create categories or seed starter data in the{' '}
+              <Link href="/admin?tab=categories" className="text-[#B8502E] font-semibold underline">
+                Admin Dashboard
+              </Link>
+              .
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            {categories.map((cat) => (
+              <CategoryCard
+                key={cat.id}
+                category={cat}
+                productCount={categoryCounts[cat.slug] || 0}
+              />
+            ))}
+          </div>
+        )}
       </section>
 
       {/* =====================================================================
@@ -368,10 +437,7 @@ export function HomeClient() {
             <div className="flex flex-wrap items-center gap-2">
               {[
                 { key: 'all', label: 'All Highlights' },
-                { key: 'apparel', label: 'Apparel' },
-                { key: 'footwear', label: 'Footwear' },
-                { key: 'bags', label: 'Leather Goods' },
-                { key: 'home-objects', label: 'Living' },
+                ...categories.slice(0, 5).map((c) => ({ key: c.slug, label: c.name })),
               ].map((tab) => (
                 <button
                   key={tab.key}
@@ -389,11 +455,25 @@ export function HomeClient() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {featuredProducts.map((product) => (
-              <ProductCard key={product.id} product={product} />
-            ))}
-          </div>
+          {isInitialLoading ? (
+            <ProductGridSkeleton count={4} />
+          ) : featuredProducts.length === 0 ? (
+            <div className="bg-white rounded-3xl border border-[#E6E1D9] p-12 text-center">
+              <p className="text-sm text-[#66625B]">
+                No products found in MongoDB yet. Add products from{' '}
+                <Link href="/admin?tab=products" className="text-[#B8502E] font-semibold underline">
+                  Admin Studio
+                </Link>
+                .
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+              {featuredProducts.map((product) => (
+                <ProductCard key={product.id} product={product} />
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
@@ -436,13 +516,15 @@ export function HomeClient() {
                 <Clock className="w-3.5 h-3.5" /> Limited Seasonal Event
               </span>
               <h2 className="font-editorial text-3xl sm:text-5xl font-semibold leading-tight">
-                The Winter Atelier Sale — Enjoy 20% Off Orders Over ₹4,999.
+                {settings?.promoTitle ||
+                  'The Winter Atelier Sale — Enjoy 20% Off Orders Over ₹4,999.'}
               </h2>
               <p className="text-sm sm:text-base text-white/75 max-w-xl leading-relaxed">
-                Invest in enduring Italian cashmere, Goodyear-welted calfskin boots, and
-                travertine lighting. Apply code{' '}
+                {activeCoupon?.description
+                  ? `${activeCoupon.description}. Apply code `
+                  : 'Apply promotional code '}
                 <strong className="text-white underline decoration-[#B8502E] underline-offset-4">
-                  VERA20
+                  {promoCodeLabel}
                 </strong>{' '}
                 at bag or checkout.
               </p>
@@ -478,13 +560,13 @@ export function HomeClient() {
                 type="button"
                 onClick={() => {
                   if (typeof navigator !== 'undefined' && navigator.clipboard) {
-                    navigator.clipboard.writeText('VERA20');
+                    navigator.clipboard.writeText(promoCodeLabel);
                   }
-                  showToast('Promo code VERA20 copied!');
+                  showToast(`Promo code ${promoCodeLabel} copied!`);
                 }}
                 className="px-6 py-4 rounded-full border border-white/25 hover:bg-white/10 text-xs font-semibold uppercase tracking-widest transition-colors cursor-pointer"
               >
-                Copy Code: VERA20
+                Copy Code: {promoCodeLabel}
               </button>
             </div>
           </div>

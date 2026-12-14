@@ -31,6 +31,7 @@ export default function CartPage() {
     shippingMethod,
     setShippingMethod,
     appliedCoupon,
+    coupons,
     applyCoupon,
     removeCoupon,
     removeFromCart,
@@ -323,18 +324,23 @@ export default function CartPage() {
                       Apply
                     </button>
                   </form>
-                  <div className="flex flex-wrap gap-1.5 pt-1">
-                    {['VERA20', 'WELCOME10', 'LUXE1000', 'FREESHIP'].map((code) => (
-                      <button
-                        key={code}
-                        type="button"
-                        onClick={() => quickApply(code)}
-                        className="text-[10px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded-full bg-[#F3EFEA] hover:bg-[#121212] hover:text-white text-[#121212] transition-colors cursor-pointer"
-                      >
-                        + {code}
-                      </button>
-                    ))}
-                  </div>
+                  {coupons.filter((c) => c.active).length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {coupons
+                        .filter((c) => c.active)
+                        .slice(0, 4)
+                        .map((cpn) => (
+                          <button
+                            key={cpn.id}
+                            type="button"
+                            onClick={() => quickApply(cpn.code)}
+                            className="text-[10px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded-full bg-[#F3EFEA] hover:bg-[#121212] hover:text-white text-[#121212] transition-colors cursor-pointer"
+                          >
+                            + {cpn.code}
+                          </button>
+                        ))}
+                    </div>
+                  )}
                 </>
               )}
 

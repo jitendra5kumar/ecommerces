@@ -107,14 +107,6 @@ export function Footer() {
                   Member Sign In
                 </Link>
               </li>
-              <li>
-                <Link
-                  href="/admin"
-                  className="text-[#E69A7E] hover:text-white inline-flex items-center gap-1 font-medium transition-colors"
-                >
-                  Admin Studio <ArrowUpRight className="w-3.5 h-3.5" />
-                </Link>
-              </li>
             </ul>
           </div>
 

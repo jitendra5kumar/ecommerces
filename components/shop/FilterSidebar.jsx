@@ -2,11 +2,12 @@
 
 import React from 'react';
 import { RotateCcw, Star } from 'lucide-react';
-import { BRANDS } from '@/constants/data';
 import { formatPrice } from '@/utils/formatters';
 
 export function FilterSidebar({
   categories = [],
+  brands = [],
+  priceCeiling = 50000,
   filters,
   setFilters,
   onReset,
@@ -43,7 +44,7 @@ export function FilterSidebar({
         </button>
       </div>
 
-      {/* Category Filter */}
+      {/* Dynamic Category Filter from MongoDB */}
       <div>
         <h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-[#121212] mb-3">
           Category
@@ -77,7 +78,7 @@ export function FilterSidebar({
         </div>
       </div>
 
-      {/* Price Range Filter */}
+      {/* Dynamic Price Range Filter */}
       <div className="pt-5 border-t border-[#E6E1D9]">
         <div className="flex items-center justify-between mb-3">
           <h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-[#121212]">
@@ -89,10 +90,10 @@ export function FilterSidebar({
         </div>
         <input
           type="range"
-          min={2000}
-          max={40000}
-          step={1000}
-          value={filters.maxPrice}
+          min={500}
+          max={priceCeiling}
+          step={500}
+          value={Math.min(filters.maxPrice, priceCeiling)}
           onChange={(e) =>
             setFilters((prev) => ({ ...prev, maxPrice: Number(e.target.value) }))
           }
@@ -100,37 +101,39 @@ export function FilterSidebar({
           className="w-full accent-[#121212] cursor-pointer"
         />
         <div className="flex justify-between text-[11px] text-[#66625B] mt-1">
-          <span>₹2,000</span>
-          <span>₹20,000</span>
-          <span>₹40,000+</span>
+          <span>{formatPrice(500)}</span>
+          <span>{formatPrice(Math.round(priceCeiling / 2))}</span>
+          <span>{formatPrice(priceCeiling)}+</span>
         </div>
       </div>
 
-      {/* Brand Filter */}
-      <div className="pt-5 border-t border-[#E6E1D9]">
-        <h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-[#121212] mb-3">
-          Atelier & Brand
-        </h3>
-        <div className="space-y-2">
-          {BRANDS.map((brand) => {
-            const checked = filters.brands.includes(brand);
-            return (
-              <label
-                key={brand}
-                className="flex items-center gap-2.5 text-sm text-[#121212] cursor-pointer select-none"
-              >
-                <input
-                  type="checkbox"
-                  checked={checked}
-                  onChange={() => toggleBrand(brand)}
-                  className="w-4 h-4 rounded accent-[#121212] cursor-pointer"
-                />
-                <span>{brand}</span>
-              </label>
-            );
-          })}
+      {/* Dynamic Brand Filter derived from MongoDB Products */}
+      {brands.length > 0 && (
+        <div className="pt-5 border-t border-[#E6E1D9]">
+          <h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-[#121212] mb-3">
+            Brand
+          </h3>
+          <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+            {brands.map((brand) => {
+              const checked = filters.brands.includes(brand);
+              return (
+                <label
+                  key={brand}
+                  className="flex items-center gap-2.5 text-sm text-[#121212] cursor-pointer select-none"
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => toggleBrand(brand)}
+                    className="w-4 h-4 rounded accent-[#121212] cursor-pointer"
+                  />
+                  <span>{brand}</span>
+                </label>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Minimum Rating Filter */}
       <div className="pt-5 border-t border-[#E6E1D9]">
@@ -138,7 +141,7 @@ export function FilterSidebar({
           Client Rating
         </h3>
         <div className="space-y-1.5">
-          {[0, 4.5, 4.8].map((minRate) => (
+          {[0, 4, 4.5].map((minRate) => (
             <button
               key={minRate}
               type="button"
@@ -189,7 +192,7 @@ export function FilterSidebar({
             }
             className="w-4 h-4 rounded accent-[#121212] cursor-pointer"
           />
-          <span>Seasonal Archive Sale Only</span>
+          <span>On Sale / Discounted Only</span>
         </label>
       </div>
     </aside>

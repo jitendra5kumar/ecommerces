@@ -6,16 +6,20 @@ import { Sparkles, X, ShieldCheck } from 'lucide-react';
 import { useStore } from '@/context/StoreContext';
 
 export function AnnouncementBar() {
-  const { settings, showToast } = useStore();
+  const { settings, coupons, showToast } = useStore();
   const [dismissed, setDismissed] = useState(false);
 
   if (dismissed) return null;
 
+  const activePromoCode =
+    coupons.find((c) => c.active)?.code || settings?.promoCode || '';
+
   const handleCopyCode = () => {
+    if (!activePromoCode) return;
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      navigator.clipboard.writeText('VERA20');
+      navigator.clipboard.writeText(activePromoCode);
     }
-    showToast('Copied promo code VERA20 to clipboard!');
+    showToast(`Copied promo code ${activePromoCode} to clipboard!`);
   };
 
   return (
@@ -32,22 +36,18 @@ export function AnnouncementBar() {
             {settings?.announcementText ||
               'WINTER ATELIER SALE — Flat 20% Off Orders ₹4,999+ with Code VERA20 • Free Shipping Over ₹2,999'}
           </p>
-          <button
-            type="button"
-            onClick={handleCopyCode}
-            className="hidden md:inline-flex items-center px-2 py-0.5 rounded bg-white/15 hover:bg-white/25 text-[10px] font-semibold uppercase tracking-widest transition-colors cursor-pointer whitespace-nowrap shrink-0"
-          >
-            Copy VERA20
-          </button>
+          {activePromoCode && (
+            <button
+              type="button"
+              onClick={handleCopyCode}
+              className="hidden md:inline-flex items-center px-2 py-0.5 rounded bg-white/15 hover:bg-white/25 text-[10px] font-semibold uppercase tracking-widest transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              Copy {activePromoCode}
+            </button>
+          )}
         </div>
 
         <div className="flex items-center gap-3 shrink-0">
-          <Link
-            href="/admin"
-            className="hidden lg:inline-block text-[11px] text-white/75 hover:text-white underline underline-offset-4 whitespace-nowrap"
-          >
-            Admin Studio
-          </Link>
           <button
             type="button"
             onClick={() => setDismissed(true)}

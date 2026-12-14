@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
@@ -12,18 +12,38 @@ export default function LoginPage() {
   const { login } = useStore();
   const [showPassword, setShowPassword] = useState(false);
 
+  const [authError, setAuthError] = useState('');
+  const [adminNotice, setAdminNotice] = useState(false);
+
+  useEffect(() => {
+    setAdminNotice(new URLSearchParams(window.location.search).get('admin') === '1');
+  }, []);
+
   const {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm();
 
-  const onSubmit = (values) => {
-    const profile = login(values);
-    if (profile.role === 'admin') {
-      router.push('/admin');
-    } else {
-      router.push('/account');
+  const onSubmit = async (values) => {
+    setAuthError('');
+    try {
+      const profile = await login(values);
+      const params = new URLSearchParams(window.location.search);
+      const next = params.get('next');
+      const safeNext = next && next.startsWith('/') && !next.startsWith('//') ? next : null;
+
+      if (profile.role === 'admin') {
+        router.push(safeNext && safeNext.startsWith('/admin') ? safeNext : '/admin');
+      } else if (safeNext && !safeNext.startsWith('/admin')) {
+        router.push(safeNext);
+      } else {
+        router.push('/account');
+      }
+    } catch (err) {
+      setAuthError(
+        err?.response?.data?.message || err?.message || 'Unable to sign in. Check credentials.'
+      );
     }
   };
 
@@ -41,6 +61,18 @@ export default function LoginPage() {
             Sign in to access your private orders, wishlist, and saved addresses.
           </p>
         </div>
+
+        {adminNotice && (
+          <div className="mb-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 font-medium">
+            Admin area — please sign in with the administrator account to continue.
+          </div>
+        )}
+
+        {authError && (
+          <div className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-medium">
+            {authError}
+          </div>
+        )}
 
         <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
           <div>

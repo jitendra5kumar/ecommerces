@@ -15,6 +15,7 @@ import {
   CheckCircle2,
   LayoutDashboard,
   Sparkles,
+  Eye,
 } from 'lucide-react';
 import { useStore } from '@/context/StoreContext';
 import { formatPrice } from '@/utils/formatters';
@@ -143,12 +144,14 @@ export default function AccountPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <Link
-            href="/admin"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-white/12 hover:bg-white/20 text-xs font-semibold transition-colors"
-          >
-            <LayoutDashboard className="w-4 h-4" /> Admin Dashboard
-          </Link>
+          {user?.role === 'admin' && (
+            <Link
+              href="/admin"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-white/12 hover:bg-white/20 text-xs font-semibold transition-colors"
+            >
+              <LayoutDashboard className="w-4 h-4" /> Admin Dashboard
+            </Link>
+          )}
           <button
             type="button"
             onClick={logout}
@@ -212,70 +215,56 @@ export default function AccountPage() {
                   </Link>
                 </div>
               ) : (
-                userOrders.map((order) => (
-                  <article
-                    key={order.id}
-                    className="bg-white rounded-3xl border border-[#E6E1D9] p-6 space-y-4"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#F3EFEA]">
-                      <div>
-                        <div className="flex items-center gap-2.5">
-                          <span className="font-bold text-sm text-[#121212]">{order.id}</span>
-                          <span
-                            className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${statusBadge(
-                              order.status
-                            )}`}
-                          >
-                            {order.status}
-                          </span>
-                        </div>
-                        <p className="text-xs text-[#66625B] mt-1">
-                          Placed on {order.date} • {order.paymentMethod}
-                        </p>
-                      </div>
-
-                      <div className="text-right">
-                        <p className="text-xs text-[#66625B]">Order Total</p>
-                        <p className="text-lg font-bold text-[#121212]">
-                          {formatPrice(order.total)}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="space-y-3">
-                      {order.items.map((it, idx) => (
-                        <div key={idx} className="flex items-center gap-4">
-                          {it.image && (
-                            <div className="relative w-14 h-16 rounded-xl overflow-hidden bg-[#F3EFEA] shrink-0">
-                              <Image
-                                src={it.image}
-                                alt={it.name}
-                                fill
-                                sizes="56px"
-                                className="object-cover"
-                              />
-                            </div>
-                          )}
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm font-semibold text-[#121212] truncate">
-                              {it.name}
-                            </p>
-                            <p className="text-xs text-[#66625B]">
-                              Qty: {it.quantity} • {it.selectedColor} • {it.selectedSize}
-                            </p>
-                          </div>
-                          <span className="text-sm font-semibold text-[#121212]">
-                            {formatPrice(it.price * it.quantity)}
-                          </span>
-                        </div>
+                <div className="bg-white rounded-3xl border border-[#E6E1D9] p-6 overflow-x-auto">
+                  <table className="w-full text-xs sm:text-sm text-left">
+                    <thead>
+                      <tr className="border-b border-[#E6E1D9] text-xs text-[#66625B] uppercase whitespace-nowrap">
+                        <th className="py-3 pr-4">Order ID</th>
+                        <th className="py-3 pr-4">Date</th>
+                        <th className="py-3 pr-4">Items</th>
+                        <th className="py-3 pr-4">Status</th>
+                        <th className="py-3 pr-4 text-right">Total</th>
+                        <th className="py-3 text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#F3EFEA]">
+                      {userOrders.map((order) => (
+                        <tr
+                          key={order.id}
+                          className="hover:bg-[#FAF8F5]/70 transition-colors whitespace-nowrap"
+                        >
+                          <td className="py-3.5 pr-4 font-mono font-bold text-[#121212]">
+                            {order.id}
+                          </td>
+                          <td className="py-3.5 pr-4 text-xs text-[#66625B]">{order.date}</td>
+                          <td className="py-3.5 pr-4 text-xs font-medium text-[#121212]">
+                            {order.items.reduce((s, i) => s + i.quantity, 0)} pcs
+                          </td>
+                          <td className="py-3.5 pr-4">
+                            <span
+                              className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${statusBadge(
+                                order.status
+                              )}`}
+                            >
+                              {order.status}
+                            </span>
+                          </td>
+                          <td className="py-3.5 pr-4 text-right font-bold text-[#121212]">
+                            {formatPrice(order.total)}
+                          </td>
+                          <td className="py-3.5 text-right">
+                            <Link
+                              href={`/account/orders/${order.id}`}
+                              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#121212] hover:bg-[#B8502E] text-white text-xs font-semibold transition-colors"
+                            >
+                              <Eye className="w-3.5 h-3.5" /> View
+                            </Link>
+                          </td>
+                        </tr>
                       ))}
-                    </div>
-
-                    <p className="text-xs text-[#66625B] pt-3 border-t border-[#F3EFEA]">
-                      <strong>Shipping to:</strong> {order.shippingAddress}
-                    </p>
-                  </article>
-                ))
+                    </tbody>
+                  </table>
+                </div>
               )}
             </div>
           )}

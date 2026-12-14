@@ -1,10 +1,19 @@
-import { INITIAL_PRODUCTS } from '@/constants/data';
+import { connectDB } from '@/lib/mongodb';
+import Product from '@/models/Product';
 import { ProductDetailClient } from '@/components/product/ProductDetailClient';
 
 export async function generateMetadata({ params }) {
   const resolved = await params;
   const slug = resolved?.slug;
-  const match = INITIAL_PRODUCTS.find((p) => p.slug === slug);
+
+  let match = null;
+  try {
+    await connectDB();
+    const doc = await Product.findOne({ slug });
+    if (doc) match = doc.toJSON();
+  } catch {
+    // Database connection not active yet
+  }
 
   if (!match) {
     return {

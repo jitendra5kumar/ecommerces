@@ -33,9 +33,25 @@ const DEFAULT_FILTERS = {
 
 export function ShopClient() {
   const searchParams = useSearchParams();
-  const { products, categories, hydrated } = useStore();
+  const { products, categories, dynamicBrands, hydrated, dbSyncing } = useStore();
 
-  const [filters, setFilters] = useState(DEFAULT_FILTERS);
+  const priceCeiling = useMemo(() => {
+    if (!products.length) return 50000;
+    const highest = Math.max(...products.map((p) => Number(p.price) || 0));
+    return Math.max(5000, Math.ceil(highest / 1000) * 1000);
+  }, [products]);
+
+  const [filters, setFilters] = useState({
+    ...DEFAULT_FILTERS,
+    maxPrice: 1000000,
+  });
+
+  useEffect(() => {
+    setFilters((prev) => ({
+      ...prev,
+      maxPrice: prev.maxPrice >= 1000000 ? priceCeiling : Math.min(prev.maxPrice, priceCeiling),
+    }));
+  }, [priceCeiling]);
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState('featured');
   const [viewMode, setViewMode] = useState('grid');
@@ -117,7 +133,7 @@ export function ShopClient() {
   const activeCategoryObj = categories.find((c) => c.slug === filters.category);
 
   const handleResetFilters = () => {
-    setFilters(DEFAULT_FILTERS);
+    setFilters({ ...DEFAULT_FILTERS, maxPrice: priceCeiling });
     setSearchQuery('');
     setSortBy('featured');
     setCurrentPage(1);
@@ -125,7 +141,7 @@ export function ShopClient() {
 
   const hasActiveFilters =
     filters.category !== 'all' ||
-    filters.maxPrice < 40000 ||
+    filters.maxPrice < priceCeiling ||
     filters.brands.length > 0 ||
     filters.minRating > 0 ||
     filters.inStockOnly ||
@@ -260,10 +276,10 @@ export function ShopClient() {
               {activeCategoryObj?.name || filters.category} <X className="w-3 h-3" />
             </button>
           )}
-          {filters.maxPrice < 40000 && (
+          {filters.maxPrice < priceCeiling && (
             <button
               type="button"
-              onClick={() => setFilters((p) => ({ ...p, maxPrice: 40000 }))}
+              onClick={() => setFilters((p) => ({ ...p, maxPrice: priceCeiling }))}
               className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#121212] text-white text-xs cursor-pointer"
             >
               Under {formatPrice(filters.maxPrice)} <X className="w-3 h-3" />
@@ -334,6 +350,8 @@ export function ShopClient() {
           <div className="sticky top-28 bg-white p-6 rounded-3xl border border-[#E6E1D9]">
             <FilterSidebar
               categories={categories}
+              brands={dynamicBrands}
+              priceCeiling={priceCeiling}
               filters={filters}
               setFilters={setFilters}
               onReset={handleResetFilters}
@@ -344,8 +362,27 @@ export function ShopClient() {
 
         {/* Product Results */}
         <div className="lg:col-span-9">
-          {!hydrated ? (
+          {!hydrated || (dbSyncing && products.length === 0) ? (
             <ProductGridSkeleton count={6} />
+          ) : products.length === 0 ? (
+            <div className="bg-white rounded-3xl border border-[#E6E1D9] p-12 sm:p-16 text-center max-w-xl mx-auto my-8">
+              <div className="w-14 h-14 rounded-full bg-[#F3EFEA] flex items-center justify-center mx-auto mb-4">
+                <PackageSearch className="w-6 h-6 text-[#66625B]" />
+              </div>
+              <h2 className="font-editorial text-2xl sm:text-3xl font-semibold text-[#121212]">
+                No products in catalog yet
+              </h2>
+              <p className="text-sm text-[#66625B] mt-2">
+                Add categories and products from the Admin Dashboard (or click Seed Database in
+                Admin) to display your live MongoDB catalog here.
+              </p>
+              <Link
+                href="/admin?tab=products"
+                className="mt-6 inline-block px-6 py-3 rounded-full bg-[#121212] text-white text-xs font-semibold uppercase tracking-widest hover:bg-[#B8502E]"
+              >
+                Open Admin Dashboard
+              </Link>
+            </div>
           ) : filteredAndSortedProducts.length === 0 ? (
             <div className="bg-white rounded-3xl border border-[#E6E1D9] p-12 sm:p-16 text-center max-w-xl mx-auto my-8">
               <div className="w-14 h-14 rounded-full bg-[#F3EFEA] flex items-center justify-center mx-auto mb-4">
@@ -471,6 +508,8 @@ export function ShopClient() {
               </div>
               <FilterSidebar
                 categories={categories}
+                brands={dynamicBrands}
+                priceCeiling={priceCeiling}
                 filters={filters}
                 setFilters={setFilters}
                 onReset={handleResetFilters}

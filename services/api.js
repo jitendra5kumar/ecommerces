@@ -1,10 +1,5 @@
 import axios from 'axios';
 
-/**
- * Production-ready Axios client configured for future Node.js / Express + MongoDB backend.
- * Set NEXT_PUBLIC_API_URL (e.g., http://localhost:5000/api) to switch from local persistence
- * to live backend REST endpoints seamlessly.
- */
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || '/api';
 
 export const apiClient = axios.create({
@@ -28,77 +23,165 @@ apiClient.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-/**
- * Service methods structured identically to standard Express + Mongoose REST controllers
- */
 export const productService = {
   async getAll(params = {}) {
-    if (process.env.NEXT_PUBLIC_API_URL) {
-      const { data } = await apiClient.get('/products', { params });
-      return data;
-    }
-    return null; // Handled by StoreContext hydrated store when running standalone frontend
+    const { data } = await apiClient.get('/products', { params });
+    return data;
   },
-  async getBySlug(slug) {
-    if (process.env.NEXT_PUBLIC_API_URL) {
-      const { data } = await apiClient.get(`/products/${slug}`);
-      return data;
-    }
-    return null;
+  async getByIdOrSlug(idOrSlug) {
+    const { data } = await apiClient.get(`/products/${idOrSlug}`);
+    return data;
   },
   async create(payload) {
-    if (process.env.NEXT_PUBLIC_API_URL) {
-      const { data } = await apiClient.post('/products', payload);
-      return data;
-    }
-    return payload;
+    const { data } = await apiClient.post('/products', payload);
+    return data;
   },
   async update(id, payload) {
-    if (process.env.NEXT_PUBLIC_API_URL) {
-      const { data } = await apiClient.put(`/products/${id}`, payload);
-      return data;
-    }
-    return { id, ...payload };
+    const { data } = await apiClient.put(`/products/${id}`, payload);
+    return data;
   },
   async remove(id) {
-    if (process.env.NEXT_PUBLIC_API_URL) {
-      const { data } = await apiClient.delete(`/products/${id}`);
-      return data;
-    }
-    return { deleted: id };
+    const { data } = await apiClient.delete(`/products/${id}`);
+    return data;
+  },
+  async addReview(id, review) {
+    const { data } = await apiClient.post(`/products/${id}/reviews`, review);
+    return data;
+  },
+};
+
+export const categoryService = {
+  async getAll() {
+    const { data } = await apiClient.get('/categories');
+    return data;
+  },
+  async create(payload) {
+    const { data } = await apiClient.post('/categories', payload);
+    return data;
+  },
+  async update(id, payload) {
+    const { data } = await apiClient.put(`/categories/${id}`, payload);
+    return data;
+  },
+  async remove(id) {
+    const { data } = await apiClient.delete(`/categories/${id}`);
+    return data;
   },
 };
 
 export const orderService = {
-  async createOrder(orderPayload) {
-    if (process.env.NEXT_PUBLIC_API_URL) {
-      const { data } = await apiClient.post('/orders', orderPayload);
-      return data;
-    }
-    return orderPayload;
+  async getAll(params = {}) {
+    const { data } = await apiClient.get('/orders', { params });
+    return data;
   },
-  async getMyOrders() {
-    if (process.env.NEXT_PUBLIC_API_URL) {
-      const { data } = await apiClient.get('/orders/my-orders');
-      return data;
-    }
-    return [];
+  async getById(id) {
+    const { data } = await apiClient.get(`/orders/${id}`);
+    return data;
+  },
+  async createOrder(orderPayload) {
+    const { data } = await apiClient.post('/orders', orderPayload);
+    return data;
+  },
+  async updateStatus(orderId, status) {
+    const { data } = await apiClient.put(`/orders/${orderId}`, { status });
+    return data;
+  },
+  async remove(orderId) {
+    const { data } = await apiClient.delete(`/orders/${orderId}`);
+    return data;
+  },
+};
+
+export const couponService = {
+  async getAll() {
+    const { data } = await apiClient.get('/coupons');
+    return data;
+  },
+  async create(payload) {
+    const { data } = await apiClient.post('/coupons', payload);
+    return data;
+  },
+  async update(id, payload) {
+    const { data } = await apiClient.put(`/coupons/${id}`, payload);
+    return data;
+  },
+  async remove(id) {
+    const { data } = await apiClient.delete(`/coupons/${id}`);
+    return data;
+  },
+};
+
+export const customerService = {
+  async getAll() {
+    const { data } = await apiClient.get('/customers');
+    return data;
+  },
+  async create(payload) {
+    const { data } = await apiClient.post('/customers', payload);
+    return data;
+  },
+  async update(id, payload) {
+    const { data } = await apiClient.put(`/customers/${id}`, payload);
+    return data;
+  },
+  async remove(id) {
+    const { data } = await apiClient.delete(`/customers/${id}`);
+    return data;
+  },
+};
+
+export const settingService = {
+  async get() {
+    const { data } = await apiClient.get('/settings');
+    return data;
+  },
+  async update(payload) {
+    const { data } = await apiClient.put('/settings', payload);
+    return data;
   },
 };
 
 export const authService = {
   async login(credentials) {
-    if (process.env.NEXT_PUBLIC_API_URL) {
-      const { data } = await apiClient.post('/auth/login', credentials);
-      return data;
-    }
-    return credentials;
+    const { data } = await apiClient.post('/auth/login', credentials);
+    return data;
   },
-  async register(userData) {
-    if (process.env.NEXT_PUBLIC_API_URL) {
-      const { data } = await apiClient.post('/auth/register', userData);
-      return data;
-    }
-    return userData;
+  async register(payload) {
+    const { data } = await apiClient.post('/auth/register', payload);
+    return data;
+  },
+  async me() {
+    const { data } = await apiClient.get('/auth/me');
+    return data;
+  },
+  async logout() {
+    const { data } = await apiClient.post('/auth/logout');
+    return data;
+  },
+  async getUser(idOrEmail) {
+    const { data } = await apiClient.get(`/users/${encodeURIComponent(idOrEmail)}`);
+    return data;
+  },
+  async updateUser(idOrEmail, payload) {
+    const { data } = await apiClient.put(`/users/${encodeURIComponent(idOrEmail)}`, payload);
+    return data;
+  },
+};
+
+export const inquiryService = {
+  async getAll() {
+    const { data } = await apiClient.get('/inquiries');
+    return data;
+  },
+  async create(payload) {
+    const { data } = await apiClient.post('/inquiries', payload);
+    return data;
+  },
+};
+
+export const seedService = {
+  async seedAll() {
+    const { data } = await apiClient.post('/seed');
+    return data;
   },
 };

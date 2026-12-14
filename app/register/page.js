@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
@@ -18,11 +18,19 @@ export default function RegisterPage() {
     formState: { errors, isSubmitting },
   } = useForm();
 
+  const [authError, setAuthError] = useState('');
   const pwd = watch('password');
 
-  const onSubmit = (values) => {
-    registerUser(values);
-    router.push('/account');
+  const onSubmit = async (values) => {
+    setAuthError('');
+    try {
+      await registerUser(values);
+      router.push('/account');
+    } catch (err) {
+      setAuthError(
+        err?.response?.data?.message || err?.message || 'Unable to register account.'
+      );
+    }
   };
 
   return (
@@ -39,6 +47,12 @@ export default function RegisterPage() {
             Enjoy complimentary order tracking, saved addresses, and early archive access.
           </p>
         </div>
+
+        {authError && (
+          <div className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-medium">
+            {authError}
+          </div>
+        )}
 
         <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
           <div>
