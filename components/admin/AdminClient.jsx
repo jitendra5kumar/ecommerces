@@ -1217,18 +1217,6 @@ export function AdminClient() {
                 >
                   <CheckCircle2 className="w-4 h-4" /> Save Configuration
                 </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    localStorage.clear();
-                    showToast('Local demo state reset. Reloading...', 'info');
-                    setTimeout(() => window.location.reload(), 700);
-                  }}
-                  className="text-xs font-semibold text-red-600 hover:underline cursor-pointer"
-                >
-                  Reset Store to Factory Demo Data
-                </button>
               </div>
             </form>
           )}

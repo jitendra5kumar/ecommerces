@@ -27,16 +27,6 @@ export default function LoginPage() {
     }
   };
 
-  const handleQuickDemo = (type) => {
-    if (type === 'admin') {
-      login({ email: 'admin@maisonvera.com', password: 'password123' });
-      router.push('/admin');
-    } else {
-      login({ email: 'elena.rostova@example.com', password: 'password123' });
-      router.push('/account');
-    }
-  };
-
   return (
     <div className="max-w-md mx-auto px-4 py-16 sm:py-22">
       <div className="bg-white rounded-3xl border border-[#E6E1D9] p-8 sm:p-10 shadow-xs">
@@ -59,7 +49,7 @@ export default function LoginPage() {
             </label>
             <input
               type="email"
-              placeholder="elena.rostova@example.com"
+              placeholder="you@example.com"
               {...register('email', {
                 required: 'Email address is required.',
                 pattern: { value: /^\S+@\S+\.\S+$/, message: 'Enter a valid email address.' },
@@ -116,30 +106,7 @@ export default function LoginPage() {
           </button>
         </form>
 
-        {/* Instant Demo Access */}
-        <div className="mt-6 pt-6 border-t border-[#F3EFEA] space-y-2.5">
-          <p className="text-[11px] uppercase tracking-wider text-[#66625B] text-center font-semibold">
-            One-Click Demo Access
-          </p>
-          <div className="grid grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              onClick={() => handleQuickDemo('client')}
-              className="py-2.5 px-3 rounded-xl bg-[#FAF8F5] hover:bg-[#F3EFEA] border border-[#E6E1D9] text-xs font-semibold text-[#121212] cursor-pointer transition-colors"
-            >
-              VIP Client Demo
-            </button>
-            <button
-              type="button"
-              onClick={() => handleQuickDemo('admin')}
-              className="py-2.5 px-3 rounded-xl bg-[#FAF8F5] hover:bg-[#F3EFEA] border border-[#E6E1D9] text-xs font-semibold text-[#B8502E] cursor-pointer transition-colors"
-            >
-              Admin Studio Demo
-            </button>
-          </div>
-        </div>
-
-        <p className="text-xs text-center text-[#66625B] mt-6">
+        <p className="text-xs text-center text-[#66625B] mt-6 pt-6 border-t border-[#F3EFEA]">
           New to Maison Véra?{' '}
           <Link href="/register" className="text-[#121212] font-semibold underline">
             Create an Account

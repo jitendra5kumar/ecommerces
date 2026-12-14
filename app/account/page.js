@@ -84,15 +84,12 @@ export default function AccountPage() {
             >
               Sign In
             </Link>
-            <button
-              type="button"
-              onClick={() =>
-                login({ email: 'elena.rostova@example.com', password: 'password123' })
-              }
-              className="px-7 py-3.5 rounded-full border border-[#E6E1D9] bg-[#FAF8F5] text-[#121212] text-xs font-semibold uppercase tracking-widest hover:border-[#121212] cursor-pointer"
+            <Link
+              href="/register"
+              className="px-7 py-3.5 rounded-full border border-[#E6E1D9] bg-[#FAF8F5] text-[#121212] text-xs font-semibold uppercase tracking-widest hover:border-[#121212]"
             >
-              Continue as VIP Demo Client
-            </button>
+              Create Account
+            </Link>
           </div>
         </div>
       </div>
