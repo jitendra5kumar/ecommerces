@@ -20,7 +20,7 @@ export function AnnouncementBar() {
 
   return (
     <div className="bg-[#121212] text-[#FAF8F5] text-xs border-b border-white/10">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-9 flex items-center justify-between gap-4">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-8 sm:h-9 flex items-center justify-between gap-2 sm:gap-4">
         <div className="hidden lg:flex items-center gap-1.5 text-white/75 text-[11px] whitespace-nowrap shrink-0">
           <ShieldCheck className="w-3.5 h-3.5 text-[#C59B27] shrink-0" />
           <span>Easy 30-Day Returns</span>

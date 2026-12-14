@@ -15,7 +15,6 @@
 
 @layer base {
   html {
-    scroll-behavior: smooth;
     background-color: #FAF8F5;
     color: #121212;
     font-family: var(--font-jakarta), -apple-system, BlinkMacSystemFont, sans-serif;
@@ -24,7 +23,7 @@
   body {
     background-color: #FAF8F5;
     color: #121212;
-    overflow-x: hidden;
+    overflow-x: clip;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }

@@ -257,7 +257,7 @@ export function AdminClient() {
     <div className="min-h-screen bg-[#F5F3EE] text-[#121212] flex">
       {/* Desktop & Mobile Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-68 bg-[#121212] text-[#FAF8F5] flex flex-col justify-between p-5 transition-transform duration-200 lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-[70] w-64 sm:w-72 bg-[#121212] text-[#FAF8F5] flex flex-col justify-between p-5 transition-transform duration-200 lg:static lg:translate-x-0 ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -1237,7 +1237,7 @@ export function AdminClient() {
 
       {/* Product Create/Edit Modal */}
       {productModalOpen && (
-        <div className="fixed inset-0 z-80 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+        <div className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
           <div className="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-8 border border-[#E6E1D9] shadow-2xl max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-4 border-b border-[#E6E1D9]">
               <h3 className="font-editorial text-2xl font-semibold">
@@ -1418,7 +1418,7 @@ export function AdminClient() {
 
       {/* Category Create/Edit Modal */}
       {categoryModalOpen && (
-        <div className="fixed inset-0 z-80 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+        <div className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
           <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 border border-[#E6E1D9] shadow-2xl">
             <div className="flex items-center justify-between pb-4 border-b border-[#E6E1D9]">
               <h3 className="font-editorial text-2xl font-semibold">

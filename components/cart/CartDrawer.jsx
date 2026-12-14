@@ -52,7 +52,7 @@ export function CartDrawer() {
   return (
     <AnimatePresence>
       {isCartOpen && (
-        <div className="fixed inset-0 z-85">
+        <div className="fixed inset-0 z-[85]">
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}

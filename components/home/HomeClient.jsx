@@ -458,7 +458,7 @@ export function HomeClient() {
               ].map((unit) => (
                 <div
                   key={unit.label}
-                  className="w-18 sm:w-20 py-3 rounded-2xl bg-white/8 border border-white/15 text-center"
+                  className="w-16 sm:w-20 py-3 rounded-2xl bg-white/8 border border-white/15 text-center"
                 >
                   <p className="font-editorial text-2xl sm:text-3xl font-bold text-white">
                     {String(unit.val).padStart(2, '0')}

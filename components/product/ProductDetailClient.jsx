@@ -53,6 +53,12 @@ export function ProductDetailClient({ slug }) {
   const [reviewRating, setReviewRating] = useState(5);
 
   useEffect(() => {
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    }
+  }, [slug]);
+
+  useEffect(() => {
     if (product) {
       setActiveImgIdx(0);
       setSelectedColor(product.colors?.[0]?.name || 'Standard');
@@ -704,7 +710,7 @@ export function ProductDetailClient({ slug }) {
 
       {/* Size Guide Modal */}
       {sizeGuideOpen && (
-        <div className="fixed inset-0 z-90 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+        <div className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
           <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 border border-[#E6E1D9] shadow-2xl">
             <div className="flex items-center justify-between pb-4 border-b border-[#E6E1D9]">
               <h3 className="font-editorial text-2xl font-semibold">

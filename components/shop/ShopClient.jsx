@@ -444,7 +444,7 @@ export function ShopClient() {
       {/* Mobile Filter Drawer */}
       <AnimatePresence>
         {mobileFiltersOpen && (
-          <div className="fixed inset-0 z-85 lg:hidden">
+          <div className="fixed inset-0 z-[85] lg:hidden">
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -457,7 +457,7 @@ export function ShopClient() {
               animate={{ x: 0 }}
               exit={{ x: '-100%' }}
               transition={{ type: 'tween', duration: 0.25 }}
-              className="fixed inset-y-0 left-0 w-84 max-w-[88vw] bg-[#FAF8F5] z-10 p-6 overflow-y-auto shadow-2xl"
+              className="fixed inset-y-0 left-0 w-80 max-w-[88vw] bg-[#FAF8F5] z-10 p-6 overflow-y-auto shadow-2xl"
             >
               <div className="flex items-center justify-between mb-6">
                 <span className="font-editorial text-2xl font-semibold">Filters</span>
