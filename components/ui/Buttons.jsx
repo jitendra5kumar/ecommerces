@@ -21,17 +21,17 @@ export function Button({
 
   const variants = {
     primary:
-      'bg-[#121212] text-[#FAF8F5] hover:bg-[#2A2A2A] active:scale-[0.99] shadow-xs',
+      'bg-charcoal text-ivory hover:bg-charcoal-soft active:scale-[0.99] shadow-xs',
     accent:
-      'bg-[#B8502E] text-white hover:bg-[#993F22] active:scale-[0.99] shadow-xs',
+      'bg-gold-deep text-white hover:bg-charcoal active:scale-[0.99] shadow-xs',
     outline:
-      'border border-[#121212] text-[#121212] bg-transparent hover:bg-[#121212] hover:text-[#FAF8F5]',
+      'border border-charcoal text-charcoal bg-transparent hover:bg-charcoal hover:text-ivory',
     secondary:
-      'bg-[#F3EFEA] text-[#121212] border border-[#E6E1D9] hover:bg-[#E8E2D9]',
+      'bg-sand text-charcoal border border-beige hover:bg-beige',
     ghost:
-      'text-[#121212] hover:bg-[#F3EFEA]',
+      'text-charcoal hover:bg-sand',
     white:
-      'bg-white text-[#121212] hover:bg-[#F3EFEA] shadow-sm',
+      'bg-white text-charcoal hover:bg-sand shadow-sm',
   };
 
   const sizes = {

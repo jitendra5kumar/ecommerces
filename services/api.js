@@ -10,18 +10,12 @@ export const apiClient = axios.create({
   },
 });
 
-apiClient.interceptors.request.use(
-  (config) => {
-    if (typeof window !== 'undefined') {
-      const token = window.localStorage.getItem('mv_auth_token');
-      if (token) {
-        config.headers.Authorization = `Bearer ${token}`;
-      }
-    }
-    return config;
+export const catalogService = {
+  async get() {
+    const { data } = await apiClient.get('/catalog');
+    return data;
   },
-  (error) => Promise.reject(error)
-);
+};
 
 export const productService = {
   async getAll(params = {}) {
@@ -82,8 +76,16 @@ export const orderService = {
     const { data } = await apiClient.post('/orders', orderPayload);
     return data;
   },
-  async updateStatus(orderId, status) {
-    const { data } = await apiClient.put(`/orders/${orderId}`, { status });
+  async update(orderId, changes) {
+    const { data } = await apiClient.put(`/orders/${orderId}`, changes);
+    return data;
+  },
+  async cancel(orderId) {
+    const { data } = await apiClient.post(`/orders/${orderId}/cancel`);
+    return data;
+  },
+  async track(payload) {
+    const { data } = await apiClient.post('/orders/track', payload);
     return data;
   },
   async remove(orderId) {
@@ -158,12 +160,31 @@ export const authService = {
     const { data } = await apiClient.post('/auth/logout');
     return data;
   },
+  async forgotPassword(email) {
+    const { data } = await apiClient.post('/auth/forgot-password', { email });
+    return data;
+  },
+  async resetPassword(payload) {
+    const { data } = await apiClient.post('/auth/reset-password', payload);
+    return data;
+  },
   async getUser(idOrEmail) {
     const { data } = await apiClient.get(`/users/${encodeURIComponent(idOrEmail)}`);
     return data;
   },
   async updateUser(idOrEmail, payload) {
     const { data } = await apiClient.put(`/users/${encodeURIComponent(idOrEmail)}`, payload);
+    return data;
+  },
+};
+
+export const newsletterService = {
+  async getAll() {
+    const { data } = await apiClient.get('/newsletter');
+    return data;
+  },
+  async subscribe(email) {
+    const { data } = await apiClient.post('/newsletter', { email });
     return data;
   },
 };

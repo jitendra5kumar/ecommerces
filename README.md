@@ -1,53 +1,40 @@
-# MAISON VÉRA — Modern Luxury E-Commerce Platform
+# MAISON VÉRA
 
-A production-ready, fully responsive international e-commerce storefront and executive Admin Studio built with **Next.js (App Router)**, **React 19**, **Tailwind CSS v4**, **JavaScript**, **Framer Motion**, **React Hook Form**, **Lucide React**, and **Axios**.
+Online store built with Next.js 15 (App Router), React 19, Tailwind CSS v4 and MongoDB (Mongoose).
+Live at https://www.codemarkets.shop
 
-## Architecture
-
-```text
-ecommerce/
-├── app/
-│   ├── api/                 # Next.js API endpoints (/api/products, /api/newsletter)
-│   ├── about/               # Brand heritage, shipping/returns policies & concierge contact
-│   ├── account/             # Member profile, order history, saved addresses CRUD & wishlist
-│   ├── admin/               # Dedicated Admin Studio Dashboard (KPIs, analytics, full CRUD)
-│   ├── cart/                # Dedicated shopping bag with shipping tiers & promo codes
-│   ├── checkout/            # Validated multi-step checkout & order confirmation receipt
-│   ├── forgot-password/     # Password recovery flow
-│   ├── login/               # Authentication + 1-click VIP Client & Admin demo sign-in
-│   ├── product/[slug]/      # Dynamic SEO product details, gallery, variants & live reviews
-│   ├── register/            # Member registration flow
-│   ├── shop/                # Filterable catalog (category, price, brand, rating, stock, sort, grid/list)
-│   └── wishlist/            # Saved shortlist with batch add-to-bag
-├── components/              # Reusable UI, layout, product, cart, shop, home & admin modules
-├── constants/               # Initial curated catalog, categories, coupons, analytics & orders
-├── context/                 # Hydrated persistent StoreContext (Cart, Wishlist, Auth, Admin CRUD)
-├── hooks/                   # Custom hooks (useDebounce)
-├── public/                  # Brand icon & static assets
-├── services/                # Axios REST client ready for Node.js/Express + MongoDB API
-└── utils/                   # Currency, discount, slug, and promo code calculators
-```
-
-## Quick Start
+## Run it locally
 
 ```bash
 npm install
-npm run dev
+cp .env.example .env.local   # then fill in the four required values
+npm run dev                  # http://localhost:3000
+npm run build && npm start   # production build
 ```
 
-Open `http://localhost:3000` in your browser.
+`.env.example` explains every variable. Use a separate database for development.
 
-## Demo Promo Codes
-- `VERA20` — 20% off orders over ₹4,999
-- `WELCOME10` — 10% off any order
-- `LUXE1000` — ₹1,000 flat discount on orders over ₹9,999
-- `FREESHIP` — Complimentary Express Shipping
+## Where things are
 
-## MongoDB Database Configuration
-All products, categories, orders, inventory adjustments, and newsletter subscribers are managed via **MongoDB + Mongoose** through Next.js App Router API routes (`/api/products`, `/api/products/[id]`, `/api/products/seed`, `/api/categories`, `/api/orders`, `/api/newsletter`).
+```text
+app/            Pages and API routes (app/api)
+  category/     Category pages: /category/<name>
+  journal/      Guides; text lives in constants/guides.js
+  sitemap.js, robots.js, merchant-feed.xml/
+components/     Interface: layout, home, shop, product, cart, content, admin
+context/        StoreContext: bag, wishlist, session, admin actions
+lib/            Server helpers: auth, catalogue cache, stock, rate limits, email, analytics
+models/         Mongoose schemas
+utils/          Formatting and price calculation, shared by browser and server
+```
 
-1. Open `.env.local` and set your MongoDB connection string (MongoDB Atlas or local MongoDB):
-   ```env
-   MONGODB_URI=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/maison-vera?retryWrites=true&w=majority
-   ```
-2. Visit `/admin` → **Products (CRUD)** to create, edit, restock, delete, or 1-click seed products directly into MongoDB.
+## How key parts work
+
+- **Catalogue**: pages are rendered from MongoDB and cached for 60 seconds. Saving in the admin clears the cache at once.
+- **Prices**: the server recalculates every order from the database. Amounts sent by the browser are never trusted.
+- **Stock**: reserved when an order is placed and returned once if it is cancelled.
+- **Payment**: cash on delivery only. There is no online payment gateway.
+- **Reviews**: only a signed-in customer with a delivered order for that product can write one.
+- **Admin**: `/admin`, for the account in `ADMIN_EMAIL` and `ADMIN_PASSWORD`. Every admin API checks the role itself.
+- **Images**: allowed hosts are listed in `constants/imageHosts.mjs`. Other hosts still display, without optimisation.
+- **Demo data**: only for an empty development database. Products are marked `[Demo]`.

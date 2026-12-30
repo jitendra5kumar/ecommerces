@@ -1,40 +1,34 @@
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
 import Subscriber from '@/models/Subscriber';
+import { fail, isEmail, requireAdmin, serverError, text } from '@/lib/http';
+import { rateLimit } from '@/lib/rateLimit';
 
-export async function POST(request) {
+export async function GET(request) {
+  const denied = await requireAdmin(request);
+  if (denied) return denied;
   try {
-    const body = await request.json();
-    const email = body?.email?.trim()?.toLowerCase();
-
-    if (!email || !/^\S+@\S+\.\S+$/.test(email)) {
-      return NextResponse.json(
-        { success: false, message: 'Please provide a valid email address.' },
-        { status: 400 }
-      );
-    }
-
-    // Persist subscriber in MongoDB whenever database connection is active
-    try {
-      await connectDB();
-      await Subscriber.findOneAndUpdate(
-        { email },
-        { email },
-        { upsert: true, new: true }
-      );
-    } catch {
-      // Continues gracefully if MongoDB URI is not yet active
-    }
-
+    await connectDB();
+    const docs = await Subscriber.find({}).sort({ createdAt: -1 });
     return NextResponse.json({
       success: true,
-      message: 'Welcome to the Maison Véra Private List. Enjoy 10% off with code WELCOME10.',
-      email,
+      subscribers: docs.map((d) => ({ id: d.id, email: d.email, createdAt: d.createdAt })),
     });
-  } catch {
-    return NextResponse.json(
-      { success: false, message: 'Unable to process subscription right now.' },
-      { status: 500 }
-    );
+  } catch (err) {
+    return serverError(err);
+  }
+}
+
+export async function POST(request) {
+  const limited = await rateLimit(request, 'newsletter', { limit: 5, windowSeconds: 600 });
+  if (limited) return limited;
+  try {
+    const email = text((await request.json())?.email, 254).toLowerCase();
+    if (!isEmail(email)) return fail(400, 'Please provide a valid email address.');
+    await connectDB();
+    await Subscriber.updateOne({ email }, { $setOnInsert: { email } }, { upsert: true });
+    return NextResponse.json({ success: true, message: 'Thank you. You are on the list.' });
+  } catch (err) {
+    return serverError(err, 'We could not add you right now. Please try again.');
   }
 }

@@ -3,10 +3,11 @@ import mongoose from 'mongoose';
 const ReviewSchema = new mongoose.Schema(
   {
     id: { type: String },
+    userId: { type: String },
     author: { type: String, required: true },
     rating: { type: Number, required: true, min: 1, max: 5 },
     date: { type: String },
-    verified: { type: Boolean, default: true },
+    verified: { type: Boolean, default: false },
     title: { type: String, required: true },
     comment: { type: String, required: true },
   },
@@ -38,7 +39,7 @@ const ProductSchema = new mongoose.Schema(
     categoryName: { type: String, default: 'Tailored Apparel' },
     price: { type: Number, required: true, min: 0 },
     originalPrice: { type: Number, default: null },
-    rating: { type: Number, default: 5.0, min: 0, max: 5 },
+    rating: { type: Number, default: 0, min: 0, max: 5 },
     reviewsCount: { type: Number, default: 0 },
     stock: { type: Number, required: true, default: 0, min: 0 },
     sku: { type: String, required: true, trim: true },
@@ -61,10 +62,19 @@ const ProductSchema = new mongoose.Schema(
       transform(_doc, ret) {
         ret.id = ret._id.toString();
         delete ret.__v;
+        // Ratings always come from stored reviews, never from a number typed in or seeded.
+        const reviews = (ret.reviews || []).map(({ userId, ...review }) => review);
+        ret.reviews = reviews;
+        ret.reviewsCount = reviews.length;
+        ret.rating = reviews.length
+          ? Number((reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1))
+          : 0;
         return ret;
       },
     },
   }
 );
+
+ProductSchema.index({ createdAt: -1 });
 
 export default mongoose.models.Product || mongoose.model('Product', ProductSchema);

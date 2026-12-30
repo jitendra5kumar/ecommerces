@@ -3,6 +3,8 @@ import mongoose from 'mongoose';
 import { connectDB } from '@/lib/mongodb';
 import Product from '@/models/Product';
 import Category from '@/models/Category';
+import { fail, requireAdmin, serverError } from '@/lib/http';
+import { refreshCatalog } from '@/lib/catalog';
 
 function buildIdOrSlugQuery(idOrSlug) {
   if (mongoose.Types.ObjectId.isValid(idOrSlug)) {
@@ -19,7 +21,7 @@ export async function GET(_request, { params }) {
     const doc = await Product.findOne(buildIdOrSlugQuery(resolved.id));
     if (!doc) {
       return NextResponse.json(
-        { success: false, message: 'Product not found in MongoDB.' },
+        { success: false, message: 'Product not found.' },
         { status: 404 }
       );
     }
@@ -30,14 +32,13 @@ export async function GET(_request, { params }) {
       product: doc.toJSON(),
     });
   } catch (err) {
-    return NextResponse.json(
-      { success: false, dbConnected: false, message: err.message },
-      { status: 500 }
-    );
+    return serverError(err);
   }
 }
 
 export async function PUT(request, { params }) {
+  const denied = await requireAdmin(request);
+  if (denied) return denied;
   try {
     const resolved = await params;
     const updates = await request.json();
@@ -47,6 +48,10 @@ export async function PUT(request, { params }) {
     const cleanUpdates = { ...updates };
     delete cleanUpdates._id;
     delete cleanUpdates.id;
+    // Reviews only ever come from verified buyers.
+    delete cleanUpdates.reviews;
+    delete cleanUpdates.rating;
+    delete cleanUpdates.reviewsCount;
 
     if (cleanUpdates.price !== undefined) {
       cleanUpdates.price = Number(cleanUpdates.price);
@@ -66,6 +71,22 @@ export async function PUT(request, { params }) {
       }
     }
 
+    // Relative changes are atomic, so they cannot undo stock taken by an order a moment ago.
+    const stockChange = Math.trunc(Number(cleanUpdates.stockChange) || 0);
+    delete cleanUpdates.stockChange;
+    if (stockChange) {
+      const changed = await Product.updateOne(
+        {
+          $and: [
+            buildIdOrSlugQuery(resolved.id),
+            ...(stockChange < 0 ? [{ stock: { $gte: -stockChange } }] : []),
+          ],
+        },
+        { $inc: { stock: stockChange } }
+      );
+      if (!changed.matchedCount) return fail(409, 'There is not enough stock to remove.');
+    }
+
     const updatedDoc = await Product.findOneAndUpdate(
       buildIdOrSlugQuery(resolved.id),
       { $set: cleanUpdates },
@@ -74,29 +95,25 @@ export async function PUT(request, { params }) {
 
     if (!updatedDoc) {
       return NextResponse.json(
-        { success: false, message: 'Product not found in MongoDB.' },
+        { success: false, message: 'Product not found.' },
         { status: 404 }
       );
     }
 
+    refreshCatalog();
     return NextResponse.json({
       success: true,
       dbConnected: true,
       product: updatedDoc.toJSON(),
     });
   } catch (err) {
-    return NextResponse.json(
-      {
-        success: false,
-        dbConnected: false,
-        message: err.message || 'Failed to update product in MongoDB.',
-      },
-      { status: 500 }
-    );
+    return serverError(err);
   }
 }
 
-export async function DELETE(_request, { params }) {
+export async function DELETE(request, { params }) {
+  const denied = await requireAdmin(request);
+  if (denied) return denied;
   try {
     const resolved = await params;
     await connectDB();
@@ -104,24 +121,18 @@ export async function DELETE(_request, { params }) {
     const deleted = await Product.findOneAndDelete(buildIdOrSlugQuery(resolved.id));
     if (!deleted) {
       return NextResponse.json(
-        { success: false, message: 'Product not found in MongoDB.' },
+        { success: false, message: 'Product not found.' },
         { status: 404 }
       );
     }
 
+    refreshCatalog();
     return NextResponse.json({
       success: true,
       dbConnected: true,
       deletedId: deleted._id.toString(),
     });
   } catch (err) {
-    return NextResponse.json(
-      {
-        success: false,
-        dbConnected: false,
-        message: err.message || 'Failed to delete product from MongoDB.',
-      },
-      { status: 500 }
-    );
+    return serverError(err);
   }
 }

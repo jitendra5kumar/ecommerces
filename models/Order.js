@@ -15,6 +15,14 @@ const OrderSchema = new mongoose.Schema(
     },
     deliveryMethod: { type: String, default: 'Standard Courier (3–5 Days)' },
     paymentMethod: { type: String, required: true },
+    // Account that placed the order; '' for guests. Absent on orders from before this field existed.
+    userId: { type: String, index: true },
+    paymentStatus: { type: String, enum: ['Due on delivery', 'Paid', 'Refunded'] },
+    trackingCarrier: { type: String, default: '' },
+    trackingNumber: { type: String, default: '' },
+    statusHistory: [{ _id: false, status: String, at: { type: Date, default: Date.now } }],
+    // True while this order holds stock, so cancelling returns it exactly once.
+    stockReserved: { type: Boolean, default: false },
     couponCode: { type: String, default: null },
     subtotal: { type: Number, required: true },
     shipping: { type: Number, default: 0 },
@@ -55,5 +63,7 @@ const OrderSchema = new mongoose.Schema(
     },
   }
 );
+
+OrderSchema.index({ customerEmail: 1, createdAt: -1 });
 
 export default mongoose.models.Order || mongoose.model('Order', OrderSchema);

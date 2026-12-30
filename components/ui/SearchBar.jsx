@@ -3,14 +3,12 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import Image from 'next/image';
+import { StoreImage } from '@/components/ui/StoreImage';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Search, X, ArrowRight, Sparkles } from 'lucide-react';
+import { Search, X, ArrowRight } from 'lucide-react';
 import { useStore } from '@/context/StoreContext';
 import { useDebounce } from '@/hooks/useDebounce';
-import { formatPrice } from '@/utils/formatters';
-
-const POPULAR_SEARCHES = ['Cashmere', 'Runner', 'Leather Tote', 'Automatic Watch', 'Travertine', 'Parfum'];
+import { categoryPath, formatPrice } from '@/utils/formatters';
 
 export function SearchBar({ inline = false }) {
   const router = useRouter();
@@ -18,6 +16,13 @@ export function SearchBar({ inline = false }) {
   const [query, setQuery] = useState('');
   const debouncedQuery = useDebounce(query, 180);
   const inputRef = useRef(null);
+
+  useEffect(() => {
+    if (!isSearchOpen) return undefined;
+    const onKey = (e) => e.key === 'Escape' && setIsSearchOpen(false);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isSearchOpen, setIsSearchOpen]);
 
   useEffect(() => {
     if (isSearchOpen && inputRef.current) {
@@ -33,8 +38,7 @@ export function SearchBar({ inline = false }) {
         (p) =>
           p.name.toLowerCase().includes(q) ||
           p.brand.toLowerCase().includes(q) ||
-          p.categoryName.toLowerCase().includes(q) ||
-          p.shortDescription?.toLowerCase().includes(q)
+          p.categoryName.toLowerCase().includes(q)
       )
       .slice(0, 6);
   }, [debouncedQuery, products]);
@@ -53,15 +57,15 @@ export function SearchBar({ inline = false }) {
   if (inline) {
     return (
       <form onSubmit={handleSearchSubmit} className="relative w-full max-w-xs">
-        <Search className="w-4 h-4 text-[#66625B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+        <Search className="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
         <input
           type="search"
           value={query}
           onFocus={() => setIsSearchOpen(true)}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search pieces, brands..."
+          placeholder="Search"
           aria-label="Search products"
-          className="w-full pl-10 pr-4 py-2 text-xs sm:text-sm bg-[#F3EFEA] border border-transparent focus:border-[#121212]/30 focus:bg-white rounded-full outline-none transition-all placeholder:text-[#8C867C]"
+          className="w-full pl-10 pr-4 py-2 text-xs sm:text-sm bg-sand border border-transparent focus:border-charcoal/30 focus:bg-white outline-none transition-all placeholder:text-muted"
         />
       </form>
     );
@@ -84,78 +88,62 @@ export function SearchBar({ inline = false }) {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -20 }}
             transition={{ duration: 0.22 }}
-            className="relative z-10 bg-[#FAF8F5] border-b border-[#E6E1D9] shadow-2xl max-h-[88vh] overflow-y-auto"
+            className="relative z-10 bg-ivory border-b border-beige shadow-2xl max-h-[88vh] overflow-y-auto"
           >
             <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
               <div className="flex items-center justify-between gap-4 mb-5">
-                <span className="text-[11px] uppercase tracking-[0.22em] text-[#66625B] font-semibold flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-[#B8502E]" /> Maison Véra Instant Search
-                </span>
+                <span className="font-editorial text-2xl font-semibold">Search</span>
                 <button
                   type="button"
                   onClick={() => setIsSearchOpen(false)}
                   aria-label="Close search"
-                  className="p-2 rounded-full hover:bg-[#EFECE6] text-[#121212] cursor-pointer"
+                  className="p-2 rounded-full hover:bg-sand text-charcoal cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
               <form onSubmit={handleSearchSubmit} className="relative">
-                <Search className="w-5 h-5 text-[#66625B] absolute left-4 top-1/2 -translate-y-1/2" />
+                <Search className="w-5 h-5 text-muted absolute left-4 top-1/2 -translate-y-1/2" />
                 <input
                   ref={inputRef}
                   type="text"
+                  aria-label="Search products"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search cashmere coats, sneakers, leather totes, fragrances..."
-                  className="w-full pl-12 pr-28 py-4 bg-white border border-[#E6E1D9] focus:border-[#121212] rounded-2xl text-base text-[#121212] outline-none shadow-xs"
+                  placeholder="Search sarees, kurtis, fabrics"
+                  className="w-full pl-12 pr-28 py-4 bg-white border border-beige focus:border-charcoal text-base text-charcoal outline-none shadow-xs"
                 />
                 {query && (
                   <button
                     type="button"
                     onClick={() => setQuery('')}
-                    className="absolute right-24 top-1/2 -translate-y-1/2 text-xs text-[#66625B] hover:text-[#121212] cursor-pointer"
+                    className="absolute right-24 top-1/2 -translate-y-1/2 text-xs text-muted hover:text-charcoal cursor-pointer"
                   >
                     Clear
                   </button>
                 )}
                 <button
                   type="submit"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 bg-[#121212] text-white text-xs font-medium uppercase tracking-wider px-4 py-2.5 rounded-xl hover:bg-[#2A2A2A] cursor-pointer"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 bg-charcoal text-white text-xs font-medium uppercase tracking-wider px-4 py-2.5 hover:bg-charcoal-soft cursor-pointer"
                 >
                   Search
                 </button>
               </form>
 
-              {/* Popular Queries */}
-              <div className="flex flex-wrap items-center gap-2 mt-4">
-                <span className="text-xs text-[#66625B] mr-1">Trending:</span>
-                {POPULAR_SEARCHES.map((term) => (
-                  <button
-                    key={term}
-                    type="button"
-                    onClick={() => setQuery(term)}
-                    className="text-xs px-3 py-1 rounded-full bg-[#F3EFEA] hover:bg-[#121212] hover:text-white text-[#121212] transition-colors cursor-pointer"
-                  >
-                    {term}
-                  </button>
-                ))}
-              </div>
-
               {/* Predictive Results */}
               <div className="mt-7 grid grid-cols-1 lg:grid-cols-4 gap-6">
-                <div className="lg:col-span-1 border-b lg:border-b-0 lg:border-r border-[#E6E1D9] pb-5 lg:pb-0 lg:pr-5">
-                  <p className="text-xs uppercase tracking-[0.18em] text-[#66625B] font-semibold mb-3">
+                <div className="lg:col-span-1 border-b lg:border-b-0 lg:border-r border-beige pb-5 lg:pb-0 lg:pr-5">
+                  <p className="text-xs uppercase tracking-[0.18em] text-muted font-semibold mb-3">
                     Departments
                   </p>
                   <ul className="space-y-2">
                     {categories.map((cat) => (
                       <li key={cat.id}>
                         <Link
-                          href={`/shop?category=${cat.slug}`}
+                          href={categoryPath(cat)}
                           onClick={() => setIsSearchOpen(false)}
-                          className="text-sm text-[#121212] hover:text-[#B8502E] flex items-center justify-between py-1 transition-colors"
+                          className="text-sm text-charcoal hover:text-gold-deep flex items-center justify-between py-1 transition-colors"
                         >
                           <span>{cat.name}</span>
                           <ArrowRight className="w-3.5 h-3.5 opacity-60" />
@@ -167,10 +155,10 @@ export function SearchBar({ inline = false }) {
 
                 <div className="lg:col-span-3">
                   <div className="flex items-center justify-between mb-3">
-                    <p className="text-xs uppercase tracking-[0.18em] text-[#66625B] font-semibold">
+                    <p className="text-xs uppercase tracking-[0.18em] text-muted font-semibold">
                       {debouncedQuery.trim()
-                        ? `Matching Pieces (${matchedProducts.length})`
-                        : 'Curated Highlights'}
+                        ? `Results (${matchedProducts.length})`
+                        : 'New in'}
                     </p>
                     <Link
                       href={
@@ -179,19 +167,19 @@ export function SearchBar({ inline = false }) {
                           : '/shop'
                       }
                       onClick={() => setIsSearchOpen(false)}
-                      className="text-xs font-semibold text-[#B8502E] hover:underline flex items-center gap-1"
+                      className="text-xs font-semibold text-gold-deep hover:underline flex items-center gap-1"
                     >
                       View all in Shop <ArrowRight className="w-3.5 h-3.5" />
                     </Link>
                   </div>
 
                   {matchedProducts.length === 0 ? (
-                    <div className="bg-white rounded-2xl border border-[#E6E1D9] p-8 text-center">
-                      <p className="text-sm text-[#121212] font-medium">
+                    <div className="bg-white border border-beige p-8 text-center">
+                      <p className="text-sm text-charcoal font-medium">
                         No exact matches for “{debouncedQuery}”
                       </p>
-                      <p className="text-xs text-[#66625B] mt-1">
-                        Try searching for cashmere, footwear, leather bags, watches, or fragrance.
+                      <p className="text-xs text-muted mt-1">
+                        Try a shorter word, or browse a category.
                       </p>
                     </div>
                   ) : (
@@ -201,25 +189,24 @@ export function SearchBar({ inline = false }) {
                           key={item.id}
                           href={`/product/${item.slug}`}
                           onClick={() => setIsSearchOpen(false)}
-                          className="group flex items-center gap-3.5 bg-white p-3 rounded-2xl border border-[#E6E1D9] hover:border-[#121212]/40 transition-all"
+                          className="group flex items-center gap-3.5 bg-white p-3 border border-beige hover:border-charcoal/40 transition-all"
                         >
-                          <div className="relative w-16 h-20 rounded-xl overflow-hidden bg-[#F3EFEA] shrink-0">
-                            <Image
+                          <div className="relative w-16 h-20 overflow-hidden bg-sand shrink-0">
+                            <StoreImage
                               src={item.images?.[0]}
                               alt={item.name}
-                              fill
                               sizes="64px"
                               className="object-cover group-hover:scale-105 transition-transform"
                             />
                           </div>
                           <div className="min-w-0">
-                            <p className="text-[10px] uppercase tracking-wider text-[#66625B]">
+                            <p className="text-[10px] uppercase tracking-wider text-muted">
                               {item.brand}
                             </p>
-                            <p className="text-sm font-medium text-[#121212] truncate group-hover:text-[#B8502E]">
+                            <p className="text-sm font-medium text-charcoal truncate group-hover:text-gold-deep">
                               {item.name}
                             </p>
-                            <p className="text-xs font-semibold text-[#121212] mt-1">
+                            <p className="text-xs font-semibold text-charcoal mt-1">
                               {formatPrice(item.price)}
                             </p>
                           </div>

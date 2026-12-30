@@ -5,8 +5,9 @@ import { getSession } from '@/lib/session';
 
 export async function GET(request) {
   const session = await getSession(request);
+  // A visitor without a session is normal, not an error.
   if (!session) {
-    return NextResponse.json({ success: false, user: null }, { status: 401 });
+    return NextResponse.json({ success: false, user: null });
   }
 
   if (session.role === 'admin') {
@@ -34,7 +35,7 @@ export async function GET(request) {
         user: { ...doc.toJSON(), role: 'customer' },
       });
     }
-    return NextResponse.json({ success: false, user: null }, { status: 401 });
+    return NextResponse.json({ success: false, user: null });
   } catch {
     // DB offline: fall back to what the signed session already proves
     return NextResponse.json({

@@ -1,0 +1,5 @@
+export const metadata = { title: 'Reset your password', robots: { index: false, follow: true } };
+
+export default function Layout({ children }) {
+  return children;
+}

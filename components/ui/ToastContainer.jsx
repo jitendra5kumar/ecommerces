@@ -11,7 +11,7 @@ export function ToastContainer() {
   return (
     <div
       aria-live="polite"
-      className="fixed bottom-5 right-5 z-[100] flex flex-col gap-2.5 max-w-sm w-full pointer-events-none px-4 sm:px-0"
+      className="fixed top-4 right-0 sm:top-auto sm:bottom-5 sm:right-5 z-[100] flex flex-col gap-2.5 max-w-sm w-full pointer-events-none px-4 sm:px-0"
     >
       <AnimatePresence>
         {toasts.map((toast) => {
@@ -29,7 +29,7 @@ export function ToastContainer() {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 10, scale: 0.96 }}
               transition={{ duration: 0.2 }}
-              className="pointer-events-auto flex items-center gap-3 bg-[#121212] text-[#FAF8F5] px-4 py-3.5 rounded-2xl shadow-xl border border-white/10"
+              className="pointer-events-auto flex items-center gap-3 bg-charcoal text-ivory px-4 py-3.5 shadow-xl border border-white/10"
             >
               <Icon
                 className={`w-4 h-4 shrink-0 ${

@@ -4,26 +4,33 @@ import User from '@/models/User';
 import Customer from '@/models/Customer';
 import { hashPassword } from '@/utils/password';
 import { createSessionToken, SESSION_COOKIE, sessionCookieOptions } from '@/lib/session';
+import { isEmail, serverError, text } from '@/lib/http';
+import { rateLimit } from '@/lib/rateLimit';
 
 export async function POST(request) {
+  const limited = await rateLimit(request, 'register', { limit: 5, windowSeconds: 900 });
+  if (limited) return limited;
   try {
     const body = await request.json();
-    const { name, email, phone, password } = body || {};
+    const name = text(body?.name, 120);
+    const email = text(body?.email, 254);
+    const phone = text(body?.phone, 30);
+    const password = typeof body?.password === 'string' ? body.password : '';
 
-    if (!name?.trim() || !email?.trim() || !password) {
+    if (!name || !isEmail(email) || !password) {
       return NextResponse.json(
-        { success: false, message: 'Name, email, and password are required.' },
+        { success: false, message: 'Your name, a valid email and a password are required.' },
         { status: 400 }
       );
     }
-    if (password.length < 6) {
+    if (password.length < 8 || password.length > 200) {
       return NextResponse.json(
-        { success: false, message: 'Password must be at least 6 characters.' },
+        { success: false, message: 'Password must be at least 8 characters.' },
         { status: 400 }
       );
     }
 
-    const normalizedEmail = email.trim().toLowerCase();
+    const normalizedEmail = email.toLowerCase();
     const adminEmail = (process.env.ADMIN_EMAIL || '').trim().toLowerCase();
     if (adminEmail && normalizedEmail === adminEmail) {
       return NextResponse.json(
@@ -44,10 +51,10 @@ export async function POST(request) {
 
     // Public registration can NEVER create an admin.
     const createdUser = await User.create({
-      name: name.trim(),
+      name: name,
       email: normalizedEmail,
       passwordHash: hashPassword(password),
-      phone: phone || '',
+      phone,
       role: 'customer',
       tier: 'Member',
       wishlist: [],
@@ -58,9 +65,9 @@ export async function POST(request) {
       { email: normalizedEmail },
       {
         $setOnInsert: {
-          name: name.trim(),
+          name: name,
           email: normalizedEmail,
-          phone: phone || '',
+          phone,
           location: 'India',
           tier: 'Member',
           ordersCount: 0,
@@ -86,9 +93,6 @@ export async function POST(request) {
     res.cookies.set(SESSION_COOKIE, token, sessionCookieOptions());
     return res;
   } catch (err) {
-    return NextResponse.json(
-      { success: false, dbConnected: false, message: err.message },
-      { status: 500 }
-    );
+    return serverError(err);
   }
 }

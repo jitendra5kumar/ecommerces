@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React from 'react';
 import { usePathname } from 'next/navigation';
 import { AnnouncementBar } from '@/components/layout/AnnouncementBar';
 import { Header } from '@/components/layout/Header';
@@ -13,12 +13,6 @@ export function StoreShell({ children }) {
   const pathname = usePathname();
   const isAdminRoute = pathname?.startsWith('/admin');
 
-  useEffect(() => {
-    if (typeof window !== 'undefined' && !window.location.hash) {
-      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-    }
-  }, [pathname]);
-
   if (isAdminRoute) {
     return (
       <>
@@ -29,10 +23,16 @@ export function StoreShell({ children }) {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF8F5] text-[#121212]">
+    <div className="min-h-screen flex flex-col bg-ivory text-charcoal">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:bg-charcoal focus:text-white focus:px-4 focus:py-3"
+      >
+        Skip to content
+      </a>
       <AnnouncementBar />
       <Header />
-      <main className="flex-1">{children}</main>
+      <main id="main" className="flex-1">{children}</main>
       <Footer />
       <CartDrawer />
       <QuickViewModal />

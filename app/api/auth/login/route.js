@@ -4,6 +4,8 @@ import { connectDB } from '@/lib/mongodb';
 import User from '@/models/User';
 import { verifyPassword } from '@/utils/password';
 import { createSessionToken, SESSION_COOKIE, sessionCookieOptions } from '@/lib/session';
+import { serverError, text } from '@/lib/http';
+import { rateLimit } from '@/lib/rateLimit';
 
 function safeStringEqual(a = '', b = '') {
   const ab = Buffer.from(String(a));
@@ -17,18 +19,21 @@ function safeStringEqual(a = '', b = '') {
 }
 
 export async function POST(request) {
+  const limited = await rateLimit(request, 'login', { limit: 10, windowSeconds: 900 });
+  if (limited) return limited;
   try {
     const body = await request.json();
-    const { email, password } = body || {};
+    const email = text(body?.email, 254);
+    const password = typeof body?.password === 'string' ? body.password.slice(0, 200) : '';
 
-    if (!email?.trim() || !password) {
+    if (!email || !password) {
       return NextResponse.json(
         { success: false, message: 'Email and password are required.' },
         { status: 400 }
       );
     }
 
-    const normalizedEmail = email.trim().toLowerCase();
+    const normalizedEmail = email.toLowerCase();
     const adminEmail = (process.env.ADMIN_EMAIL || '').trim().toLowerCase();
     const adminPassword = process.env.ADMIN_PASSWORD || '';
 
@@ -86,9 +91,6 @@ export async function POST(request) {
     res.cookies.set(SESSION_COOKIE, token, sessionCookieOptions());
     return res;
   } catch (err) {
-    return NextResponse.json(
-      { success: false, dbConnected: false, message: err.message },
-      { status: 500 }
-    );
+    return serverError(err);
   }
 }

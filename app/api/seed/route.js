@@ -10,14 +10,24 @@ import {
   CATEGORIES,
   INITIAL_PRODUCTS,
   INITIAL_COUPONS,
-  INITIAL_ORDERS,
-  INITIAL_CUSTOMERS,
   DEFAULT_SETTINGS,
 } from '@/constants/data';
+import { fail, requireAdmin, serverError } from '@/lib/http';
+import { refreshCatalog } from '@/lib/catalog';
 
-export async function POST() {
+export async function POST(request) {
+  const denied = await requireAdmin(request);
+  if (denied) return denied;
   try {
     await connectDB();
+
+    // Demo goods must never mix with a real catalogue.
+    if (process.env.NODE_ENV === 'production' && process.env.ALLOW_DEMO_SEED !== 'true') {
+      return fail(403, 'Demo data is switched off on the live store.');
+    }
+    if (await Product.exists({})) {
+      return fail(409, 'The catalogue already has products, so demo data was not added.');
+    }
 
     // 1. Seed Categories
     for (const cat of CATEGORIES) {
@@ -34,7 +44,7 @@ export async function POST() {
       const { id, ...prodData } = prod;
       await Product.findOneAndUpdate(
         { slug: prodData.slug },
-        { $setOnInsert: prodData },
+        { $setOnInsert: { ...prodData, name: `[Demo] ${prodData.name}` } },
         { upsert: true }
       );
     }
@@ -49,27 +59,7 @@ export async function POST() {
       );
     }
 
-    // 4. Seed Sample Orders
-    for (const ord of INITIAL_ORDERS) {
-      const { id, ...ordData } = ord;
-      await Order.findOneAndUpdate(
-        { orderNumber: id },
-        { $setOnInsert: { orderNumber: id, ...ordData } },
-        { upsert: true }
-      );
-    }
-
-    // 5. Seed Customers
-    for (const cust of INITIAL_CUSTOMERS) {
-      const { id, ...custData } = cust;
-      await Customer.findOneAndUpdate(
-        { email: custData.email.toLowerCase() },
-        { $setOnInsert: custData },
-        { upsert: true }
-      );
-    }
-
-    // 6. Ensure Global Settings Document
+    // 4. Ensure Global Settings Document
     const settingDoc = await Setting.findOneAndUpdate(
       { key: 'global' },
       { $setOnInsert: { key: 'global', ...DEFAULT_SETTINGS } },
@@ -84,6 +74,7 @@ export async function POST() {
       Customer.find({}).sort({ totalSpent: -1 }),
     ]);
 
+    refreshCatalog();
     return NextResponse.json({
       success: true,
       dbConnected: true,
@@ -95,13 +86,6 @@ export async function POST() {
       settings: settingDoc.toJSON(),
     });
   } catch (err) {
-    return NextResponse.json(
-      {
-        success: false,
-        dbConnected: false,
-        message: err.message || 'Could not connect to MongoDB.',
-      },
-      { status: 500 }
-    );
+    return serverError(err);
   }
 }

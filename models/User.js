@@ -25,6 +25,8 @@ const UserSchema = new mongoose.Schema(
     role: { type: String, enum: ['customer', 'admin'], default: 'customer' },
     tier: { type: String, default: 'Member' },
     joinedDate: { type: String, default: () => new Date().toISOString().split('T')[0] },
+    resetTokenHash: { type: String, select: false },
+    resetTokenExpires: { type: Date, select: false },
     wishlist: { type: [String], default: [] },
     addresses: { type: [AddressSchema], default: [] },
   },
@@ -35,6 +37,8 @@ const UserSchema = new mongoose.Schema(
       transform(_doc, ret) {
         ret.id = ret._id.toString();
         delete ret.passwordHash;
+        delete ret.resetTokenHash;
+        delete ret.resetTokenExpires;
         delete ret.__v;
         return ret;
       },

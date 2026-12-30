@@ -1,27 +1,32 @@
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
 import Coupon from '@/models/Coupon';
+import { requireAdmin, serverError } from '@/lib/http';
+import { publicCoupon, refreshCatalog } from '@/lib/catalog';
+import { getSession } from '@/lib/session';
+import { isCouponLive } from '@/utils/formatters';
 
-export async function GET() {
+export async function GET(request) {
+  const isAdmin = (await getSession(request))?.role === 'admin';
   try {
     await connectDB();
     const docs = await Coupon.find({}).sort({ createdAt: -1 });
     return NextResponse.json({
       success: true,
       dbConnected: true,
-      coupons: docs.map((d) => d.toJSON()),
+      // Shoppers see live codes only, without usage figures.
+      coupons: isAdmin
+        ? docs.map((d) => d.toJSON())
+        : docs.map((d) => publicCoupon(d.toJSON())).filter((c) => isCouponLive(c)),
     });
   } catch (err) {
-    return NextResponse.json({
-      success: false,
-      dbConnected: false,
-      dbError: err.message,
-      coupons: [],
-    });
+    return serverError(err);
   }
 }
 
 export async function POST(request) {
+  const denied = await requireAdmin(request);
+  if (denied) return denied;
   try {
     const body = await request.json();
     if (!body?.code?.trim()) {
@@ -53,14 +58,12 @@ export async function POST(request) {
       expiresAt: body.expiresAt || '2027-12-31',
     });
 
+    refreshCatalog();
     return NextResponse.json(
       { success: true, dbConnected: true, coupon: created.toJSON() },
       { status: 201 }
     );
   } catch (err) {
-    return NextResponse.json(
-      { success: false, dbConnected: false, message: err.message },
-      { status: 500 }
-    );
+    return serverError(err);
   }
 }

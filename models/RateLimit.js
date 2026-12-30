@@ -1,0 +1,9 @@
+import mongoose from 'mongoose';
+
+const RateLimitSchema = new mongoose.Schema({
+  _id: String,
+  count: { type: Number, default: 0 },
+  expiresAt: { type: Date, required: true, expires: 0 }, // MongoDB removes expired windows
+});
+
+export default mongoose.models.RateLimit || mongoose.model('RateLimit', RateLimitSchema);

@@ -1,59 +1,63 @@
 import { NextResponse } from 'next/server';
+import crypto from 'crypto';
 import mongoose from 'mongoose';
 import { connectDB } from '@/lib/mongodb';
 import Product from '@/models/Product';
+import Order from '@/models/Order';
+import { getSession } from '@/lib/session';
+import { fail, serverError, text } from '@/lib/http';
+import { refreshCatalog } from '@/lib/catalog';
 
+/** Only someone whose order for this product was delivered can review it, once. */
 export async function POST(request, { params }) {
+  const session = await getSession(request);
+  if (session?.role !== 'customer') return fail(401, 'Please sign in to write a review.');
   try {
-    const resolved = await params;
+    const { id } = await params;
     const body = await request.json();
-
-    const rating = Math.min(5, Math.max(1, Number(body?.rating) || 5));
-    const title = String(body?.title || '').trim().slice(0, 120);
-    const comment = String(body?.comment || '').trim().slice(0, 2000);
-    const author = String(body?.author || 'Verified Client').trim().slice(0, 80);
-
-    if (!title || !comment) {
-      return NextResponse.json(
-        { success: false, message: 'Review title and comment are required.' },
-        { status: 400 }
-      );
-    }
+    const rating = Number(body?.rating);
+    const title = text(body?.title, 120);
+    const comment = text(body?.comment, 2000);
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) return fail(400, 'Choose 1 to 5 stars.');
+    if (!title || !comment) return fail(400, 'Review title and comment are required.');
+    if (!mongoose.isValidObjectId(id)) return fail(404, 'Product not found.');
 
     await connectDB();
-    const query = mongoose.Types.ObjectId.isValid(resolved.id)
-      ? { $or: [{ _id: resolved.id }, { slug: resolved.id }] }
-      : { slug: resolved.id };
-    const product = await Product.findOne(query);
+    const userId = String(session.uid);
+    const bought = await Order.exists({ userId, status: 'Delivered', 'items.productId': id });
+    if (!bought) return fail(403, 'Reviews open once your order for this piece is delivered.');
+
+    const product = await Product.findOneAndUpdate(
+      { _id: id, 'reviews.userId': { $ne: userId } },
+      {
+        $push: {
+          reviews: {
+            $position: 0,
+            $each: [
+              {
+                id: crypto.randomUUID(),
+                userId,
+                author: text(session.name, 80) || 'Customer',
+                rating,
+                date: new Date().toISOString().split('T')[0],
+                verified: true,
+                title,
+                comment,
+              },
+            ],
+          },
+        },
+      },
+      { new: true }
+    );
     if (!product) {
-      return NextResponse.json({ success: false, message: 'Product not found.' }, { status: 404 });
+      return (await Product.exists({ _id: id }))
+        ? fail(409, 'You have already reviewed this piece.')
+        : fail(404, 'Product not found.');
     }
-
-    const review = {
-      id: `rev-${Date.now()}`,
-      author,
-      rating,
-      date: new Date().toISOString().split('T')[0],
-      verified: true,
-      title,
-      comment,
-    };
-
-    const prevCount = product.reviewsCount || 0;
-    const nextCount = prevCount + 1;
-    const nextRating =
-      prevCount === 0
-        ? rating
-        : Number((((product.rating || 0) * prevCount + rating) / nextCount).toFixed(1));
-
-    product.reviews = [review, ...(product.reviews || [])];
-    product.reviewsCount = nextCount;
-    product.rating = Math.min(5, nextRating);
-    await product.save();
-
+    refreshCatalog();
     return NextResponse.json({ success: true, product: product.toJSON() }, { status: 201 });
   } catch (err) {
-    return NextResponse.json({ success: false, message: err.message }, { status: 500 });
+    return serverError(err);
   }
 }
-

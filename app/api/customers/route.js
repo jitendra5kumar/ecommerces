@@ -1,8 +1,11 @@
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
 import Customer from '@/models/Customer';
+import { requireAdmin, serverError } from '@/lib/http';
 
-export async function GET() {
+export async function GET(request) {
+  const denied = await requireAdmin(request);
+  if (denied) return denied;
   try {
     await connectDB();
     const docs = await Customer.find({}).sort({ totalSpent: -1, createdAt: -1 });
@@ -12,16 +15,13 @@ export async function GET() {
       customers: docs.map((d) => d.toJSON()),
     });
   } catch (err) {
-    return NextResponse.json({
-      success: false,
-      dbConnected: false,
-      dbError: err.message,
-      customers: [],
-    });
+    return serverError(err);
   }
 }
 
 export async function POST(request) {
+  const denied = await requireAdmin(request);
+  if (denied) return denied;
   try {
     const body = await request.json();
     if (!body?.name?.trim() || !body?.email?.trim()) {
@@ -55,9 +55,6 @@ export async function POST(request) {
       { status: 201 }
     );
   } catch (err) {
-    return NextResponse.json(
-      { success: false, dbConnected: false, message: err.message },
-      { status: 500 }
-    );
+    return serverError(err);
   }
 }

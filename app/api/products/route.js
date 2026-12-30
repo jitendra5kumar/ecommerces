@@ -3,6 +3,8 @@ import { connectDB } from '@/lib/mongodb';
 import Product from '@/models/Product';
 import Category from '@/models/Category';
 import { slugify } from '@/utils/formatters';
+import { requireAdmin, serverError } from '@/lib/http';
+import { refreshCatalog } from '@/lib/catalog';
 
 export async function GET(request) {
   const { searchParams } = new URL(request.url);
@@ -17,7 +19,7 @@ export async function GET(request) {
       filter.category = category;
     }
     if (q) {
-      const regex = new RegExp(q.trim(), 'i');
+      const regex = new RegExp(q.trim().slice(0, 80).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
       filter.$or = [
         { name: regex },
         { brand: regex },
@@ -36,17 +38,13 @@ export async function GET(request) {
       products,
     });
   } catch (err) {
-    return NextResponse.json({
-      success: false,
-      dbConnected: false,
-      dbError: err.message,
-      count: 0,
-      products: [],
-    });
+    return serverError(err);
   }
 }
 
 export async function POST(request) {
+  const denied = await requireAdmin(request);
+  if (denied) return denied;
   try {
     const body = await request.json();
 
@@ -83,9 +81,7 @@ export async function POST(request) {
       categoryName: categoryName || 'General',
       price: Number(body.price) || 0,
       originalPrice: body.originalPrice ? Number(body.originalPrice) : null,
-      rating: Number(body.rating) || 5.0,
-      reviewsCount: Number(body.reviewsCount) || 0,
-      stock: Number(body.stock) ?? 0,
+      stock: Math.max(0, Number(body.stock) || 0),
       sku: body.sku || `SKU-${Math.floor(1000 + Math.random() * 9000)}`,
       isFeatured: Boolean(body.isFeatured),
       isBestSeller: Boolean(body.isBestSeller),
@@ -101,9 +97,9 @@ export async function POST(request) {
       colors: Array.isArray(body.colors) ? body.colors : [],
       sizes: Array.isArray(body.sizes) ? body.sizes : [],
       specifications: Array.isArray(body.specifications) ? body.specifications : [],
-      reviews: Array.isArray(body.reviews) ? body.reviews : [],
     });
 
+    refreshCatalog();
     return NextResponse.json(
       {
         success: true,
@@ -113,13 +109,6 @@ export async function POST(request) {
       { status: 201 }
     );
   } catch (err) {
-    return NextResponse.json(
-      {
-        success: false,
-        dbConnected: false,
-        message: err.message || 'Failed to create product in MongoDB.',
-      },
-      { status: 500 }
-    );
+    return serverError(err);
   }
 }

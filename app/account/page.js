@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
+import { StoreImage } from '@/components/ui/StoreImage';
 import { useForm } from 'react-hook-form';
 import {
   User,
@@ -14,7 +14,6 @@ import {
   Trash2,
   CheckCircle2,
   LayoutDashboard,
-  Sparkles,
   Eye,
 } from 'lucide-react';
 import { useStore } from '@/context/StoreContext';
@@ -24,7 +23,7 @@ import { ProductCard } from '@/components/product/ProductCard';
 export default function AccountPage() {
   const {
     user,
-    login,
+    authReady,
     logout,
     updateProfile,
     orders,
@@ -41,9 +40,9 @@ export default function AccountPage() {
 
   const profileForm = useForm({
     values: {
-      name: user?.name || 'Elena Rostova',
-      email: user?.email || 'elena.rostova@example.com',
-      phone: user?.phone || '+91 98201 44190',
+      name: user?.name || '',
+      email: user?.email || '',
+      phone: user?.phone || '',
     },
   });
 
@@ -63,31 +62,29 @@ export default function AccountPage() {
 
   const savedProducts = products.filter((p) => wishlist.includes(p.id));
 
-  // If user is not signed in yet, present a sleek instant sign-in / guest preview prompt
+  if (!authReady) return <div className="min-h-[60vh]" />;
+
   if (!user) {
     return (
       <div className="max-w-xl mx-auto px-4 py-20 text-center">
-        <div className="bg-white rounded-3xl border border-[#E6E1D9] p-8 sm:p-12 space-y-5">
-          <span className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.22em] text-[#B8502E] font-semibold">
-            <Sparkles className="w-3.5 h-3.5" /> Client Suite
-          </span>
-          <h1 className="font-editorial text-3xl sm:text-4xl font-semibold text-[#121212]">
-            Access Your Private Account
+        <div className="bg-white border border-beige p-8 sm:p-12 space-y-5">
+          <h1 className="font-editorial text-3xl sm:text-4xl font-semibold text-charcoal">
+            Your account
           </h1>
-          <p className="text-sm text-[#66625B] max-w-md mx-auto">
-            Sign in to view your order history, manage delivery residences, or update your
-            membership profile.
+          <p className="text-sm text-muted max-w-md mx-auto">
+            Sign in to view your order history, manage your addresses and update your
+            details.
           </p>
           <div className="flex flex-wrap justify-center gap-3 pt-2">
             <Link
               href="/login"
-              className="px-7 py-3.5 rounded-full bg-[#121212] text-white text-xs font-semibold uppercase tracking-widest hover:bg-[#2A2A2A]"
+              className="px-7 py-3.5 bg-charcoal text-white text-xs font-semibold uppercase tracking-widest hover:bg-charcoal-soft"
             >
               Sign In
             </Link>
             <Link
               href="/register"
-              className="px-7 py-3.5 rounded-full border border-[#E6E1D9] bg-[#FAF8F5] text-[#121212] text-xs font-semibold uppercase tracking-widest hover:border-[#121212]"
+              className="px-7 py-3.5 border border-beige bg-ivory text-charcoal text-xs font-semibold uppercase tracking-widest hover:border-charcoal"
             >
               Create Account
             </Link>
@@ -97,18 +94,14 @@ export default function AccountPage() {
     );
   }
 
-  const userOrders = orders.filter(
-    (o) =>
-      o.customerEmail?.toLowerCase() === user.email?.toLowerCase() ||
-      user.email === 'elena.rostova@example.com'
-  );
+  const userOrders = orders;
 
   const onSaveProfile = (data) => {
-    updateProfile(data);
+    updateProfile({ name: data.name, phone: data.phone });
   };
 
-  const onAddAddress = (data) => {
-    addAddress(data);
+  const onAddAddress = async (data) => {
+    if (!(await addAddress(data))) return;
     addressForm.reset();
     setAddingAddress(false);
   };
@@ -127,14 +120,14 @@ export default function AccountPage() {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14">
       {/* Header Banner */}
-      <div className="bg-[#121212] text-[#FAF8F5] rounded-3xl p-6 sm:p-10 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+      <div className="bg-charcoal text-ivory p-6 sm:p-10 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
         <div className="flex items-center gap-4">
-          <div className="w-14 h-14 rounded-2xl bg-white/15 flex items-center justify-center font-editorial text-2xl font-bold">
+          <div className="w-14 h-14 bg-white/15 flex items-center justify-center font-editorial text-2xl font-bold">
             {user.name.charAt(0).toUpperCase()}
           </div>
           <div>
-            <span className="text-[10px] uppercase tracking-[0.22em] text-[#E69A7E] font-semibold">
-              {user.tier || 'VIP Member'}
+            <span className="text-[10px] uppercase tracking-[0.22em] text-gold font-semibold">
+              {user.tier || 'Member'}
             </span>
             <h1 className="font-editorial text-2xl sm:text-4xl font-semibold">
               {user.name}
@@ -147,7 +140,7 @@ export default function AccountPage() {
           {user?.role === 'admin' && (
             <Link
               href="/admin"
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-white/12 hover:bg-white/20 text-xs font-semibold transition-colors"
+              className="inline-flex items-center gap-2 px-4 py-2.5 bg-white/12 hover:bg-white/20 text-xs font-semibold transition-colors"
             >
               <LayoutDashboard className="w-4 h-4" /> Admin Dashboard
             </Link>
@@ -155,7 +148,7 @@ export default function AccountPage() {
           <button
             type="button"
             onClick={logout}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#B8502E] hover:bg-[#993F22] text-white text-xs font-semibold transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2.5 bg-gold-deep hover:bg-charcoal text-white text-xs font-semibold transition-colors cursor-pointer"
           >
             <LogOut className="w-4 h-4" /> Sign Out
           </button>
@@ -166,7 +159,7 @@ export default function AccountPage() {
       <div className="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* Sidebar Navigation */}
         <aside className="lg:col-span-3">
-          <nav className="bg-white rounded-3xl border border-[#E6E1D9] p-3 space-y-1">
+          <nav className="bg-white border border-beige p-3 space-y-1">
             {[
               { id: 'orders', label: `My Orders (${userOrders.length})`, icon: Package },
               { id: 'profile', label: 'Profile Settings', icon: User },
@@ -179,10 +172,10 @@ export default function AccountPage() {
                   key={item.id}
                   type="button"
                   onClick={() => setActiveTab(item.id)}
-                  className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-medium transition-colors cursor-pointer ${
+                  className={`w-full flex items-center gap-3 px-4 py-3 text-sm font-medium transition-colors cursor-pointer ${
                     activeTab === item.id
-                      ? 'bg-[#121212] text-white'
-                      : 'text-[#121212] hover:bg-[#FAF8F5]'
+                      ? 'bg-charcoal text-white'
+                      : 'text-charcoal hover:bg-ivory'
                   }`}
                 >
                   <Icon className="w-4 h-4" />
@@ -198,27 +191,27 @@ export default function AccountPage() {
           {/* MY ORDERS */}
           {activeTab === 'orders' && (
             <div className="space-y-4">
-              <h2 className="font-editorial text-2xl sm:text-3xl font-semibold text-[#121212]">
+              <h2 className="font-editorial text-2xl sm:text-3xl font-semibold text-charcoal">
                 Order History
               </h2>
 
               {userOrders.length === 0 ? (
-                <div className="bg-white rounded-3xl border border-[#E6E1D9] p-12 text-center">
-                  <p className="text-sm text-[#66625B]">
+                <div className="bg-white border border-beige p-12 text-center">
+                  <p className="text-sm text-muted">
                     You haven’t placed any orders yet. Explore our latest collection!
                   </p>
                   <Link
                     href="/shop"
-                    className="mt-5 inline-block px-6 py-3 rounded-full bg-[#121212] text-white text-xs font-semibold uppercase tracking-widest"
+                    className="mt-5 inline-block px-6 py-3 bg-charcoal text-white text-xs font-semibold uppercase tracking-widest"
                   >
                     Shop Now
                   </Link>
                 </div>
               ) : (
-                <div className="bg-white rounded-3xl border border-[#E6E1D9] p-6 overflow-x-auto">
+                <div className="bg-white border border-beige p-6 overflow-x-auto">
                   <table className="w-full text-xs sm:text-sm text-left">
                     <thead>
-                      <tr className="border-b border-[#E6E1D9] text-xs text-[#66625B] uppercase whitespace-nowrap">
+                      <tr className="border-b border-beige text-xs text-muted uppercase whitespace-nowrap">
                         <th className="py-3 pr-4">Order ID</th>
                         <th className="py-3 pr-4">Date</th>
                         <th className="py-3 pr-4">Items</th>
@@ -227,17 +220,17 @@ export default function AccountPage() {
                         <th className="py-3 text-right">Action</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#F3EFEA]">
+                    <tbody className="divide-y divide-sand">
                       {userOrders.map((order) => (
                         <tr
                           key={order.id}
-                          className="hover:bg-[#FAF8F5]/70 transition-colors whitespace-nowrap"
+                          className="hover:bg-ivory/70 transition-colors whitespace-nowrap"
                         >
-                          <td className="py-3.5 pr-4 font-mono font-bold text-[#121212]">
+                          <td className="py-3.5 pr-4 font-mono font-bold text-charcoal">
                             {order.id}
                           </td>
-                          <td className="py-3.5 pr-4 text-xs text-[#66625B]">{order.date}</td>
-                          <td className="py-3.5 pr-4 text-xs font-medium text-[#121212]">
+                          <td className="py-3.5 pr-4 text-xs text-muted">{order.date}</td>
+                          <td className="py-3.5 pr-4 text-xs font-medium text-charcoal">
                             {order.items.reduce((s, i) => s + i.quantity, 0)} pcs
                           </td>
                           <td className="py-3.5 pr-4">
@@ -249,13 +242,13 @@ export default function AccountPage() {
                               {order.status}
                             </span>
                           </td>
-                          <td className="py-3.5 pr-4 text-right font-bold text-[#121212]">
+                          <td className="py-3.5 pr-4 text-right font-bold text-charcoal">
                             {formatPrice(order.total)}
                           </td>
                           <td className="py-3.5 text-right">
                             <Link
                               href={`/account/orders/${order.id}`}
-                              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#121212] hover:bg-[#B8502E] text-white text-xs font-semibold transition-colors"
+                              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-charcoal hover:bg-gold-deep text-white text-xs font-semibold transition-colors"
                             >
                               <Eye className="w-3.5 h-3.5" /> View
                             </Link>
@@ -271,8 +264,8 @@ export default function AccountPage() {
 
           {/* PROFILE */}
           {activeTab === 'profile' && (
-            <div className="bg-white rounded-3xl border border-[#E6E1D9] p-6 sm:p-8">
-              <h2 className="font-editorial text-2xl sm:text-3xl font-semibold text-[#121212] mb-6">
+            <div className="bg-white border border-beige p-6 sm:p-8">
+              <h2 className="font-editorial text-2xl sm:text-3xl font-semibold text-charcoal mb-6">
                 Personal Details
               </h2>
 
@@ -281,41 +274,48 @@ export default function AccountPage() {
                 className="space-y-5 max-w-lg"
               >
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-[#66625B] mb-1.5">
+                  <label htmlFor="f-name" className="field-label">
                     Full Name
                   </label>
                   <input
+              id="f-name"
+              autoComplete="name"
                     type="text"
                     {...profileForm.register('name', { required: true })}
-                    className="w-full px-4 py-3 rounded-xl bg-[#FAF8F5] border border-[#E6E1D9] text-sm outline-none focus:border-[#121212]"
+                    className="field"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-[#66625B] mb-1.5">
+                  <label htmlFor="f-email" className="field-label">
                     Email Address
                   </label>
                   <input
+              id="f-email"
+              autoComplete="email"
                     type="email"
-                    {...profileForm.register('email', { required: true })}
-                    className="w-full px-4 py-3 rounded-xl bg-[#FAF8F5] border border-[#E6E1D9] text-sm outline-none focus:border-[#121212]"
+                    readOnly
+                    {...profileForm.register('email')}
+                    className="field"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-[#66625B] mb-1.5">
+                  <label htmlFor="f-phone" className="field-label">
                     Phone Number
                   </label>
                   <input
+              id="f-phone"
+              autoComplete="tel"
                     type="tel"
                     {...profileForm.register('phone')}
-                    className="w-full px-4 py-3 rounded-xl bg-[#FAF8F5] border border-[#E6E1D9] text-sm outline-none focus:border-[#121212]"
+                    className="field"
                   />
                 </div>
 
                 <button
                   type="submit"
-                  className="px-7 py-3.5 rounded-full bg-[#121212] hover:bg-[#2A2A2A] text-white text-xs font-semibold uppercase tracking-widest cursor-pointer"
+                  className="px-7 py-3.5 bg-charcoal hover:bg-charcoal-soft text-white text-xs font-semibold uppercase tracking-widest cursor-pointer"
                 >
                   Save Profile Changes
                 </button>
@@ -327,13 +327,13 @@ export default function AccountPage() {
           {activeTab === 'addresses' && (
             <div className="space-y-6">
               <div className="flex items-center justify-between">
-                <h2 className="font-editorial text-2xl sm:text-3xl font-semibold text-[#121212]">
-                  Saved Residences
+                <h2 className="font-editorial text-2xl sm:text-3xl font-semibold text-charcoal">
+                  Saved addresses
                 </h2>
                 <button
                   type="button"
                   onClick={() => setAddingAddress((s) => !s)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#121212] text-white text-xs font-semibold uppercase tracking-wider cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-charcoal text-white text-xs font-semibold uppercase tracking-wider cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" /> Add New Address
                 </button>
@@ -342,65 +342,72 @@ export default function AccountPage() {
               {addingAddress && (
                 <form
                   onSubmit={addressForm.handleSubmit(onAddAddress)}
-                  className="bg-white rounded-3xl border border-[#E6E1D9] p-6 space-y-4"
+                  className="bg-white border border-beige p-6 space-y-4"
                 >
                   <h3 className="font-editorial text-xl font-semibold">New Delivery Address</h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <input
-                      placeholder="Label (e.g. Paris Apartment) *"
+                      aria-label="Label, such as Home"
+                      placeholder="Label, such as Home *"
                       {...addressForm.register('label', { required: true })}
-                      className="px-4 py-2.5 rounded-xl bg-[#FAF8F5] border border-[#E6E1D9] text-sm outline-none"
+                      className="field"
                     />
                     <input
+                      aria-label="Recipient Full Name"
                       placeholder="Recipient Full Name *"
                       {...addressForm.register('fullName', { required: true })}
-                      className="px-4 py-2.5 rounded-xl bg-[#FAF8F5] border border-[#E6E1D9] text-sm outline-none"
+                      className="field"
                     />
                     <input
+                      aria-label="Street Address"
                       placeholder="Street Address *"
                       {...addressForm.register('street', { required: true })}
-                      className="sm:col-span-2 px-4 py-2.5 rounded-xl bg-[#FAF8F5] border border-[#E6E1D9] text-sm outline-none"
+                      className="sm:col-span-2 field"
                     />
                     <input
+                      aria-label="City"
                       placeholder="City *"
                       {...addressForm.register('city', { required: true })}
-                      className="px-4 py-2.5 rounded-xl bg-[#FAF8F5] border border-[#E6E1D9] text-sm outline-none"
+                      className="field"
                     />
                     <input
+                      aria-label="State / Region"
                       placeholder="State / Region *"
                       {...addressForm.register('state', { required: true })}
-                      className="px-4 py-2.5 rounded-xl bg-[#FAF8F5] border border-[#E6E1D9] text-sm outline-none"
+                      className="field"
                     />
                     <input
+                      aria-label="Postal Code"
                       placeholder="Postal Code *"
                       {...addressForm.register('postalCode', { required: true })}
-                      className="px-4 py-2.5 rounded-xl bg-[#FAF8F5] border border-[#E6E1D9] text-sm outline-none"
+                      className="field"
                     />
                     <input
+                      aria-label="Phone Number"
                       placeholder="Phone Number"
                       {...addressForm.register('phone')}
-                      className="px-4 py-2.5 rounded-xl bg-[#FAF8F5] border border-[#E6E1D9] text-sm outline-none"
+                      className="field"
                     />
                   </div>
-                  <label className="inline-flex items-center gap-2 text-xs text-[#121212] cursor-pointer">
+                  <label className="inline-flex items-center gap-2 text-xs text-charcoal cursor-pointer">
                     <input
                       type="checkbox"
                       {...addressForm.register('isDefault')}
-                      className="accent-[#121212]"
+                      className="accent-charcoal"
                     />
-                    Set as primary shipping residence
+                    Use as my default address
                   </label>
                   <div className="flex gap-2.5 pt-2">
                     <button
                       type="submit"
-                      className="px-6 py-2.5 rounded-full bg-[#121212] text-white text-xs font-semibold uppercase tracking-wider cursor-pointer"
+                      className="px-6 py-2.5 bg-charcoal text-white text-xs font-semibold uppercase tracking-wider cursor-pointer"
                     >
                       Save Address
                     </button>
                     <button
                       type="button"
                       onClick={() => setAddingAddress(false)}
-                      className="px-5 py-2.5 rounded-full border border-[#E6E1D9] text-xs font-semibold cursor-pointer"
+                      className="px-5 py-2.5 border border-beige text-xs font-semibold cursor-pointer"
                     >
                       Cancel
                     </button>
@@ -412,40 +419,40 @@ export default function AccountPage() {
                 {addresses.map((addr) => (
                   <div
                     key={addr.id}
-                    className="bg-white rounded-3xl border border-[#E6E1D9] p-6 flex flex-col justify-between gap-4"
+                    className="bg-white border border-beige p-6 flex flex-col justify-between gap-4"
                   >
                     <div>
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-base text-[#121212]">
+                        <span className="font-semibold text-base text-charcoal">
                           {addr.label}
                         </span>
                         {addr.isDefault && (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold bg-emerald-50 text-emerald-800 px-2.5 py-0.5 rounded-full">
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold bg-emerald-50 text-emerald-800 px-2.5 py-0.5">
                             <CheckCircle2 className="w-3 h-3" /> Default
                           </span>
                         )}
                       </div>
-                      <p className="text-sm text-[#4E4B45] mt-2">{addr.fullName}</p>
-                      <p className="text-xs text-[#66625B] mt-0.5">{addr.street}</p>
-                      <p className="text-xs text-[#66625B]">
+                      <p className="text-sm text-muted mt-2">{addr.fullName}</p>
+                      <p className="text-xs text-muted mt-0.5">{addr.street}</p>
+                      <p className="text-xs text-muted">
                         {addr.city}, {addr.state} {addr.postalCode}, {addr.country}
                       </p>
                       {addr.phone && (
-                        <p className="text-xs text-[#66625B] mt-1">{addr.phone}</p>
+                        <p className="text-xs text-muted mt-1">{addr.phone}</p>
                       )}
                     </div>
 
-                    <div className="flex items-center justify-between pt-3 border-t border-[#F3EFEA] text-xs">
+                    <div className="flex items-center justify-between pt-3 border-t border-sand text-xs">
                       {!addr.isDefault ? (
                         <button
                           type="button"
                           onClick={() => setDefaultAddress(addr.id)}
-                          className="font-semibold text-[#121212] hover:text-[#B8502E] cursor-pointer"
+                          className="font-semibold text-charcoal hover:text-gold-deep cursor-pointer"
                         >
                           Make Default
                         </button>
                       ) : (
-                        <span className="text-[#8C867C]">Primary Destination</span>
+                        <span className="text-muted">Default address</span>
                       )}
 
                       <button
@@ -465,12 +472,12 @@ export default function AccountPage() {
           {/* WISHLIST TAB */}
           {activeTab === 'wishlist' && (
             <div className="space-y-6">
-              <h2 className="font-editorial text-2xl sm:text-3xl font-semibold text-[#121212]">
-                Saved Shortlist ({savedProducts.length})
+              <h2 className="font-editorial text-2xl sm:text-3xl font-semibold text-charcoal">
+                Wishlist ({savedProducts.length})
               </h2>
               {savedProducts.length === 0 ? (
-                <div className="bg-white rounded-3xl border border-[#E6E1D9] p-12 text-center">
-                  <p className="text-sm text-[#66625B]">No saved wishlist items yet.</p>
+                <div className="bg-white border border-beige p-12 text-center">
+                  <p className="text-sm text-muted">No saved wishlist items yet.</p>
                 </div>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">

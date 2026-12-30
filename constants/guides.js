@@ -1,0 +1,61 @@
+// Journal articles. Each section: { heading, paragraphs?, list? }.
+export const GUIDES = [
+  {
+    slug: 'how-to-choose-a-saree-fabric',
+    title: 'How to choose a saree fabric',
+    description: 'Cotton, georgette, silk and silk blends compared by weight, drape and the days they suit.',
+    published: '2026-12-30',
+    category: 'saree',
+    sections: [
+      { paragraphs: ['Two sarees with the same print can behave very differently once you put them on. The fabric decides how the pleats sit, how warm you feel and how much care the saree needs afterwards.'] },
+      { heading: 'Cotton', paragraphs: ['Cotton breathes well and holds a crisp pleat, which makes it the easy choice for long days and hot weather. It creases, and new cotton can feel stiff until it has been washed a few times. If you are learning to drape, start here: the fabric grips itself and stays where you put it.'] },
+      { heading: 'Georgette', paragraphs: ['Georgette is light, slightly grainy and falls close to the body. It suits evenings because it moves well and takes sequins, beads and embroidery without feeling bulky. Heavily embellished georgette is weightier than it looks, so pin the pallu firmly at the shoulder.'] },
+      { heading: 'Silk and silk blends', paragraphs: ['Silk has a natural sheen, holds broad structured pleats and feels warm. Kanjivaram styles are known for contrasting borders and zari, the metallic thread woven through the design.', 'Pure silk is costly. A low price usually means a blend or an art silk, which gives a similar look with easier care. Neither is a bad choice, but you should know which one you are buying. Read the fabric line on the product page and ask if it is not clear.'] },
+      { heading: 'A quick way to decide', list: ['Office or daytime travel: cotton.', 'Evening party: georgette, especially with embellishment.', 'Wedding or festival: silk, or a silk blend if you want less upkeep.', 'First saree: cotton or a cotton blend.'] },
+      { heading: 'Check before you order', list: ['Is a blouse piece included, and in which fabric?', 'What is the length? Around 5.5 metres is common, plus the blouse piece.', 'Will you need a fall or a matching petticoat?'] },
+    ],
+  },
+  {
+    slug: 'how-to-measure-for-a-kurti',
+    title: 'How to measure for a kurti',
+    description: 'Three measurements, five minutes, and how to read bust size against the size chart.',
+    published: '2026-12-30',
+    category: 'kurti',
+    sections: [
+      { paragraphs: ['Size letters are not standard. One maker’s M can be another maker’s L, so compare measurements instead of letters.'] },
+      { heading: 'The easiest method', paragraphs: ['Take a kurti that already fits you well and lay it flat. Measure straight across from armpit to armpit and double the number. That is the garment’s bust. Then measure from the top of the shoulder to the hem for the length.'] },
+      { heading: 'Measuring yourself', list: ['Bust: around the fullest part, with the tape level and not tight.', 'Hips: around the widest part. This matters most for straight cuts with side slits.', 'Length: from the top of the shoulder down to where you want the hem.'] },
+      { heading: 'Leave some ease', paragraphs: ['A woven kurti needs room to move. If the chart lists the size of the garment, look for about 2 to 4 inches more than your own bust. If it lists body size, choose the number closest to yours. When a page does not say which it is, ask before ordering.'] },
+      { heading: 'How the cut changes the fit', list: ['Anarkali: fitted at the bust and flared below, so bust size matters most.', 'Straight: check the hips as well as the bust.', 'Rayon: soft and fluid, and can shrink a little in the first wash.', 'Georgette: light, often lined, and has very little stretch.'] },
+      { heading: 'Between two sizes', paragraphs: ['Take the larger one. Taking a kurti in at the side seams is simple work for a tailor. Letting one out is often impossible.'] },
+    ],
+  },
+  {
+    slug: 'caring-for-sarees-and-kurtis',
+    title: 'Caring for sarees and kurtis',
+    description: 'How to wash, dry, iron and store cotton, rayon, georgette and embellished pieces.',
+    published: '2026-12-30',
+    category: 'saree',
+    sections: [
+      { paragraphs: ['Always follow the care label if there is one. If there is not, these habits are safe for most pieces.'] },
+      { heading: 'Before the first wash', paragraphs: ['Test for colour bleed. Dampen a hidden corner, press it with a white cloth and look for dye. Wash strong colours alone the first few times.'] },
+      { heading: 'By fabric', list: ['Cotton: cool water, mild detergent, dry in shade. Iron while slightly damp.', 'Rayon: weak when wet, so do not wring it. Wash gently in cool water and dry flat or over a wide rail.', 'Georgette: hand wash briefly in cool water. Use a low iron with a cloth in between.', 'Silk, zari and heavy embellishment: dry clean.'] },
+      { heading: 'Sequins, beads and embroidery', paragraphs: ['Turn the piece inside out before washing or ironing, and never iron directly on the work. Keep perfume and deodorant away from metallic thread, which can tarnish.'] },
+      { heading: 'Storing', list: ['Make sure the piece is completely dry.', 'Wrap silk and zari in clean cotton or muslin instead of plastic.', 'Refold sarees along different lines every few months so that creases do not weaken the fabric.', 'Do not hang heavy embellished pieces. The weight pulls them out of shape.'] },
+    ],
+  },
+  {
+    slug: 'how-a-sweatshirt-should-fit',
+    title: 'How a sweatshirt should fit',
+    description: 'Shoulders, chest and length: what to check, and when to size up.',
+    published: '2026-12-30',
+    category: 'sweatshirt',
+    sections: [
+      { paragraphs: ['A sweatshirt is forgiving, but a good fit still comes down to three places.'] },
+      { heading: 'Shoulders', paragraphs: ['On a regular fit, the seam should sit at the edge of your shoulder. If it falls well down the arm, the size is too big or the style is meant to be oversized.'] },
+      { heading: 'Chest', paragraphs: ['Measure a sweatshirt you like, laid flat from armpit to armpit, and double it. Compare that with the chest size on the product page. Allow about 4 inches more than your own chest if you plan to wear it over a shirt.'] },
+      { heading: 'Length', paragraphs: ['The hem should reach a little below your waistband and stay there when you raise your arms.'] },
+      { heading: 'Washing', list: ['Turn it inside out and close the zip.', 'Use cool water to limit shrinking.', 'Skip fabric softener, which flattens a brushed lining.', 'Dry it flat, or away from strong heat.'] },
+    ],
+  },
+];

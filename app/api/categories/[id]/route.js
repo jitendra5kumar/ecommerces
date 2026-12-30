@@ -3,6 +3,8 @@ import mongoose from 'mongoose';
 import { connectDB } from '@/lib/mongodb';
 import Category from '@/models/Category';
 import Product from '@/models/Product';
+import { fail, requireAdmin, serverError } from '@/lib/http';
+import { refreshCatalog } from '@/lib/catalog';
 
 function buildCategoryQuery(idOrSlug) {
   if (mongoose.Types.ObjectId.isValid(idOrSlug)) {
@@ -12,11 +14,14 @@ function buildCategoryQuery(idOrSlug) {
 }
 
 export async function PUT(request, { params }) {
+  const denied = await requireAdmin(request);
+  if (denied) return denied;
   try {
     const resolved = await params;
     const updates = await request.json();
     delete updates._id;
     delete updates.id;
+    delete updates.slug; // products point at this
 
     await connectDB();
     const updated = await Category.findOneAndUpdate(
@@ -39,23 +44,28 @@ export async function PUT(request, { params }) {
       );
     }
 
+    refreshCatalog();
     return NextResponse.json({
       success: true,
       dbConnected: true,
       category: updated.toJSON(),
     });
   } catch (err) {
-    return NextResponse.json(
-      { success: false, dbConnected: false, message: err.message },
-      { status: 500 }
-    );
+    return serverError(err);
   }
 }
 
-export async function DELETE(_request, { params }) {
+export async function DELETE(request, { params }) {
+  const denied = await requireAdmin(request);
+  if (denied) return denied;
   try {
     const resolved = await params;
     await connectDB();
+    const target = await Category.findOne(buildCategoryQuery(resolved.id));
+    const inUse = target ? await Product.countDocuments({ category: target.slug }) : 0;
+    if (inUse) {
+      return fail(409, `Move the ${inUse} product(s) in this category first.`);
+    }
     const deleted = await Category.findOneAndDelete(buildCategoryQuery(resolved.id));
     if (!deleted) {
       return NextResponse.json(
@@ -63,15 +73,13 @@ export async function DELETE(_request, { params }) {
         { status: 404 }
       );
     }
+    refreshCatalog();
     return NextResponse.json({
       success: true,
       dbConnected: true,
       deletedId: deleted._id.toString(),
     });
   } catch (err) {
-    return NextResponse.json(
-      { success: false, dbConnected: false, message: err.message },
-      { status: 500 }
-    );
+    return serverError(err);
   }
 }

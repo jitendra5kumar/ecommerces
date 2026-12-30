@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import mongoose from 'mongoose';
 import { connectDB } from '@/lib/mongodb';
 import Customer from '@/models/Customer';
+import { requireAdmin, serverError } from '@/lib/http';
 
 function buildCustomerQuery(idOrEmail) {
   if (mongoose.Types.ObjectId.isValid(idOrEmail)) {
@@ -11,6 +12,8 @@ function buildCustomerQuery(idOrEmail) {
 }
 
 export async function PUT(request, { params }) {
+  const denied = await requireAdmin(request);
+  if (denied) return denied;
   try {
     const resolved = await params;
     const updates = await request.json();
@@ -34,23 +37,19 @@ export async function PUT(request, { params }) {
       customer: updated.toJSON(),
     });
   } catch (err) {
-    return NextResponse.json(
-      { success: false, dbConnected: false, message: err.message },
-      { status: 500 }
-    );
+    return serverError(err);
   }
 }
 
-export async function DELETE(_request, { params }) {
+export async function DELETE(request, { params }) {
+  const denied = await requireAdmin(request);
+  if (denied) return denied;
   try {
     const resolved = await params;
     await connectDB();
     await Customer.findOneAndDelete(buildCustomerQuery(resolved.id));
     return NextResponse.json({ success: true, dbConnected: true });
   } catch (err) {
-    return NextResponse.json(
-      { success: false, dbConnected: false, message: err.message },
-      { status: 500 }
-    );
+    return serverError(err);
   }
 }

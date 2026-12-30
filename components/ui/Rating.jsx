@@ -21,36 +21,38 @@ export function Rating({
 
   return (
     <div className="inline-flex items-center gap-1.5">
-      <div className="flex items-center gap-0.5" aria-label={`Rated ${value} out of 5 stars`}>
+      <div className="flex items-center gap-0.5" role={interactive ? 'group' : 'img'}
+        aria-label={interactive ? 'Your rating' : `Rated ${value} out of 5`}>
         {[1, 2, 3, 4, 5].map((star) => {
-          const filled = star <= Math.round(value);
-          return (
+          const icon = (
+            <Star
+              aria-hidden="true"
+              className={`${iconClass} ${
+                star <= Math.round(value) ? 'fill-gold text-gold' : 'fill-transparent text-muted'
+              }`}
+            />
+          );
+          return interactive ? (
             <button
               key={star}
               type="button"
-              disabled={!interactive}
-              onClick={() => interactive && onChange && onChange(star)}
-              className={`${
-                interactive ? 'cursor-pointer hover:scale-110 transition-transform' : 'cursor-default'
-              }`}
+              onClick={() => onChange?.(star)}
+              aria-pressed={star === value}
               aria-label={`${star} star${star > 1 ? 's' : ''}`}
+              className="p-2 cursor-pointer"
             >
-              <Star
-                className={`${iconClass} ${
-                  filled
-                    ? 'fill-[#C59B27] text-[#C59B27]'
-                    : 'fill-transparent text-[#D4CEC4]'
-                }`}
-              />
+              {icon}
             </button>
+          ) : (
+            <span key={star}>{icon}</span>
           );
         })}
       </div>
       {showValue && (
-        <span className="text-xs font-semibold text-[#121212]">{Number(value).toFixed(1)}</span>
+        <span className="text-xs font-semibold text-charcoal">{Number(value).toFixed(1)}</span>
       )}
       {typeof count === 'number' && (
-        <span className="text-xs text-[#66625B]">({count})</span>
+        <span className="text-xs text-muted">({count})</span>
       )}
     </div>
   );

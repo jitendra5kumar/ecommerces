@@ -1,9 +1,19 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
-import { DEFAULT_SETTINGS } from '@/constants/data';
-import { calculateCouponDiscount } from '@/utils/formatters';
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useMemo,
+  useCallback,
+  useRef,
+} from 'react';
+import { usePathname } from 'next/navigation';
+import { calculateTotals } from '@/utils/formatters';
+import { trackEvent } from '@/lib/analytics';
 import {
+  catalogService,
   productService,
   categoryService,
   orderService,
@@ -16,21 +26,24 @@ import {
 
 const StoreContext = createContext(null);
 
-export function StoreProvider({ children }) {
+export function StoreProvider({ children, initialCatalog }) {
+  const pathname = usePathname();
+  const isAdminRoute = Boolean(pathname?.startsWith('/admin'));
+  const catalogReady = Boolean(initialCatalog?.ok);
   const [hydrated, setHydrated] = useState(false);
 
   // MongoDB Connection & Sync Status
-  const [dbConnected, setDbConnected] = useState(false);
-  const [dbSyncing, setDbSyncing] = useState(true);
+  const [dbConnected, setDbConnected] = useState(catalogReady);
+  const [dbSyncing, setDbSyncing] = useState(!catalogReady);
   const [dbError, setDbError] = useState(null);
 
-  // 100% Dynamic Database Entities (Fetched strictly from MongoDB)
-  const [products, setProducts] = useState([]);
-  const [categories, setCategories] = useState([]);
-  const [coupons, setCoupons] = useState([]);
+  // Catalogue: rendered by the server from MongoDB, then kept fresh on the client
+  const [products, setProducts] = useState(initialCatalog?.products || []);
+  const [categories, setCategories] = useState(initialCatalog?.categories || []);
+  const [coupons, setCoupons] = useState(initialCatalog?.coupons || []);
   const [orders, setOrders] = useState([]);
   const [customers, setCustomers] = useState([]);
-  const [settings, setSettings] = useState(DEFAULT_SETTINGS);
+  const [settings, setSettings] = useState(initialCatalog?.settings || {});
 
   // Client Session State
   const [cart, setCart] = useState([]);
@@ -38,6 +51,7 @@ export function StoreProvider({ children }) {
   const [appliedCouponCode, setAppliedCouponCode] = useState('');
   const [shippingMethod, setShippingMethod] = useState('standard');
   const [user, setUser] = useState(null);
+  const [authReady, setAuthReady] = useState(false);
   const [addresses, setAddresses] = useState([]);
 
   // UI Overlays
@@ -59,7 +73,52 @@ export function StoreProvider({ children }) {
     }, 3800);
   }, []);
 
-  // Load ALL Store Entities Dynamically from MongoDB
+  const loadOrders = useCallback(async () => {
+    try {
+      const res = await orderService.getAll();
+      setOrders(res?.orders || []);
+    } catch {
+      setOrders([]);
+    }
+  }, []);
+
+  // Sets the signed-in customer and merges anything they saved while browsing as a guest
+  const applyUser = useCallback(
+    (nextUser, guestWishlist = []) => {
+      setUser(nextUser);
+      setAddresses(nextUser?.addresses || []);
+      if (!nextUser) return;
+      const saved = nextUser.wishlist || [];
+      const merged = [...new Set([...saved, ...guestWishlist])];
+      setWishlist(merged);
+      if (nextUser.role !== 'admin') {
+        if (merged.length > saved.length) {
+          authService.updateUser(nextUser.id, { wishlist: merged }).catch(() => {});
+        }
+        loadOrders();
+      }
+    },
+    [loadOrders]
+  );
+
+  // Shop refresh: one request for public data
+  const refreshCatalog = useCallback(async () => {
+    setDbSyncing(true);
+    try {
+      const res = await catalogService.get();
+      setProducts(res.products);
+      setCategories(res.categories);
+      setCoupons(res.coupons);
+      setSettings(res.settings);
+      setDbConnected(true);
+    } catch {
+      setDbConnected(false);
+    } finally {
+      setDbSyncing(false);
+    }
+  }, []);
+
+  // Admin refresh: every store entity from MongoDB
   const refreshFromDB = useCallback(
     async (showNotification = false) => {
       setDbSyncing(true);
@@ -85,16 +144,13 @@ export function StoreProvider({ children }) {
             setSettings((prev) => ({ ...prev, ...setRes.settings }));
           }
           if (showNotification) {
-            showToast('Synced all data live from MongoDB.');
+            showToast('Everything is up to date.');
           }
         } else {
           setDbConnected(false);
           setDbError(prodRes?.dbError || 'MongoDB offline');
           if (showNotification) {
-            showToast(
-              'MongoDB is not connected — please configure MONGODB_URI in .env.local.',
-              'error'
-            );
+            showToast('The database could not be reached.', 'error');
           }
         }
       } catch (err) {
@@ -102,58 +158,86 @@ export function StoreProvider({ children }) {
         setDbError(err?.message || 'Unable to connect to MongoDB');
       } finally {
         setDbSyncing(false);
-        setHydrated(true);
       }
     },
     [showToast]
   );
 
-  // Hydrate browser-only session state (cart, guest wishlist, logged-in user pointer) + fetch DB
+  // Restore the bag and wishlist, then ask the server who is signed in
   useEffect(() => {
-    let savedUserObj = null;
-    try {
-      const savedCart = localStorage.getItem('mv_cart_session');
-      const savedWishlist = localStorage.getItem('mv_wishlist_session');
-      const savedCoupon = localStorage.getItem('mv_coupon_session');
-      const savedUser = localStorage.getItem('mv_user_session');
-
-      if (savedCart) setCart(JSON.parse(savedCart));
-      if (savedWishlist) setWishlist(JSON.parse(savedWishlist));
-      if (savedCoupon) setAppliedCouponCode(savedCoupon);
-      if (savedUser) {
-        savedUserObj = JSON.parse(savedUser);
-        setUser(savedUserObj);
-        if (Array.isArray(savedUserObj.addresses)) {
-          setAddresses(savedUserObj.addresses);
-        }
-        if (Array.isArray(savedUserObj.wishlist) && savedUserObj.wishlist.length > 0) {
-          setWishlist(savedUserObj.wishlist);
-        }
+    const read = (key, fallback) => {
+      try {
+        return JSON.parse(localStorage.getItem(key)) ?? fallback;
+      } catch {
+        return fallback;
       }
-    } catch (err) {
-      console.error('Session hydration warning:', err);
-    }
+    };
+    const savedCart = read('mv_cart_session', []);
+    const savedWishlist = read('mv_wishlist_session', []);
+    if (Array.isArray(savedCart)) setCart(savedCart);
+    if (Array.isArray(savedWishlist)) setWishlist(savedWishlist);
+    setAppliedCouponCode(localStorage.getItem('mv_coupon_session') || '');
+    localStorage.removeItem('mv_user_session'); // older versions kept profile data here
+    setHydrated(true);
 
-    refreshFromDB(false);
-
-    // The signed httpOnly cookie is the source of truth for who is logged in.
     authService
       .me()
-      .then((res) => {
-        if (res?.success && res.user) {
-          setUser(res.user);
-          setAddresses(res.user.addresses || []);
-          if (Array.isArray(res.user.wishlist) && res.user.wishlist.length > 0) {
-            setWishlist(res.user.wishlist);
-          }
-        } else {
-          setUser(null);
+      .then((res) => applyUser(res?.success ? res.user : null, savedWishlist))
+      .catch(() => applyUser(null))
+      .finally(() => setAuthReady(true));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // The admin area works on full records. The shop starts from what the server rendered and only
+  // refetches when that failed or when returning from the admin area.
+  const wasAdminRef = useRef(false);
+  useEffect(() => {
+    if (isAdminRoute) {
+      wasAdminRef.current = true;
+      refreshFromDB(false);
+    } else if (!catalogReady || wasAdminRef.current) {
+      wasAdminRef.current = false;
+      refreshCatalog();
+    }
+  }, [isAdminRoute, catalogReady, refreshFromDB, refreshCatalog]);
+
+  // Prices and stock in a saved bag may be days old. Bring them up to date.
+  useEffect(() => {
+    if (!hydrated || !dbConnected) return;
+    const byId = new Map(products.map((p) => [p.id, p]));
+    setCart((prev) => {
+      let changed = false;
+      const next = prev.flatMap((item) => {
+        const live = byId.get(item.id);
+        if (!live || live.stock <= 0) {
+          changed = true;
+          return [];
         }
-      })
-      .catch(() => {
-        setUser(null);
+        const quantity = Math.min(item.quantity, live.stock);
+        if (
+          live.price === item.price &&
+          live.stock === item.stock &&
+          quantity === item.quantity &&
+          live.name === item.name
+        ) {
+          return [item];
+        }
+        changed = true;
+        return [
+          {
+            ...item,
+            name: live.name,
+            price: live.price,
+            originalPrice: live.originalPrice,
+            stock: live.stock,
+            image: live.images?.[0] || '',
+            quantity,
+          },
+        ];
       });
-  }, [refreshFromDB]);
+      return changed ? next : prev;
+    });
+  }, [hydrated, dbConnected, products]);
 
   // Persist ONLY client cart & active session pointer in localStorage
   useEffect(() => {
@@ -170,15 +254,6 @@ export function StoreProvider({ children }) {
     if (!hydrated) return;
     localStorage.setItem('mv_coupon_session', appliedCouponCode);
   }, [appliedCouponCode, hydrated]);
-
-  useEffect(() => {
-    if (!hydrated) return;
-    if (user) {
-      localStorage.setItem('mv_user_session', JSON.stringify(user));
-    } else {
-      localStorage.removeItem('mv_user_session');
-    }
-  }, [user, hydrated]);
 
   // Dynamic Brand List derived directly from MongoDB Products
   const dynamicBrands = useMemo(() => {
@@ -227,7 +302,8 @@ export function StoreProvider({ children }) {
         ];
       });
 
-      showToast(`Added "${product.name}" to your bag.`);
+      trackEvent('add_to_cart', { items: [{ ...product, quantity }] });
+      showToast(`Added “${product.name}” to your bag.`);
       if (openDrawer) setIsCartOpen(true);
     },
     [showToast]
@@ -235,10 +311,12 @@ export function StoreProvider({ children }) {
 
   const removeFromCart = useCallback(
     (cartKey) => {
+      const removed = cart.find((item) => item.cartKey === cartKey);
+      if (removed) trackEvent('remove_from_cart', { items: [removed] });
       setCart((prev) => prev.filter((item) => item.cartKey !== cartKey));
       showToast('Item removed from bag.', 'info');
     },
-    [showToast]
+    [cart, showToast]
   );
 
   const updateCartQuantity = useCallback((cartKey, nextQuantity) => {
@@ -266,35 +344,22 @@ export function StoreProvider({ children }) {
     [cart]
   );
 
-  const cartSubtotal = useMemo(
-    () => cart.reduce((acc, item) => acc + item.price * item.quantity, 0),
-    [cart]
+  const appliedCoupon = useMemo(
+    () => coupons.find((c) => c.code === appliedCouponCode.toUpperCase()) || null,
+    [appliedCouponCode, coupons]
   );
 
-  const baseShippingCost = useMemo(() => {
-    if (cart.length === 0) return 0;
-    if (shippingMethod === 'express') return Number(settings.expressShippingFee) || 499;
-    if (cartSubtotal >= (Number(settings.freeShippingThreshold) || 2999)) return 0;
-    return Number(settings.standardShippingFee) || 199;
-  }, [cart.length, cartSubtotal, shippingMethod, settings]);
-
-  const appliedCoupon = useMemo(() => {
-    if (!appliedCouponCode) return null;
-    return (
-      coupons.find(
-        (c) => c.code.toUpperCase() === appliedCouponCode.toUpperCase() && c.active
-      ) || null
-    );
-  }, [appliedCouponCode, coupons]);
-
-  const couponResult = useMemo(() => {
-    if (!appliedCoupon) return { discountAmount: 0, freeShipping: false, error: null };
-    return calculateCouponDiscount(appliedCoupon, cartSubtotal, baseShippingCost);
-  }, [appliedCoupon, cartSubtotal, baseShippingCost]);
-
-  const shippingCost = couponResult.freeShipping ? 0 : baseShippingCost;
-  const discountAmount = couponResult.freeShipping ? 0 : couponResult.discountAmount;
-  const cartTotal = Math.max(0, cartSubtotal - discountAmount + shippingCost);
+  // Same function the orders API uses, so the preview always matches the final total
+  const totals = useMemo(
+    () => calculateTotals({ items: cart, settings, shippingMethod, coupon: appliedCoupon }),
+    [cart, settings, shippingMethod, appliedCoupon]
+  );
+  const cartSubtotal = totals.subtotal;
+  const baseShippingCost = totals.baseShipping;
+  const shippingCost = totals.shipping;
+  const discountAmount = totals.discount;
+  const cartTotal = totals.total;
+  const couponError = totals.couponError;
 
   const applyCoupon = useCallback(
     (rawCode) => {
@@ -306,15 +371,15 @@ export function StoreProvider({ children }) {
       if (!match) {
         return { success: false, message: `Promo code "${code}" is invalid or inactive.` };
       }
-      const check = calculateCouponDiscount(match, cartSubtotal, baseShippingCost);
-      if (check.error) {
-        return { success: false, message: check.error };
+      const check = calculateTotals({ items: cart, settings, shippingMethod, coupon: match });
+      if (check.couponError) {
+        return { success: false, message: check.couponError };
       }
       setAppliedCouponCode(match.code);
       showToast(`Promo code ${match.code} applied!`);
-      return { success: true, message: `${match.code} applied — ${match.description}` };
+      return { success: true, message: `${match.code} applied.` };
     },
-    [coupons, cartSubtotal, baseShippingCost, showToast]
+    [coupons, cart, settings, shippingMethod, showToast]
   );
 
   const removeCoupon = useCallback(() => {
@@ -325,29 +390,22 @@ export function StoreProvider({ children }) {
   // Wishlist Actions (Synced to User document in MongoDB if logged in)
   const toggleWishlist = useCallback(
     async (productId) => {
-      let nextList = [];
-      setWishlist((prev) => {
-        const exists = prev.includes(productId);
-        if (exists) {
-          showToast('Removed from saved wishlist.', 'info');
-          nextList = prev.filter((id) => id !== productId);
-        } else {
-          showToast('Saved to your wishlist.');
-          nextList = [...prev, productId];
-        }
-        return nextList;
-      });
-
-      if (user?.id) {
+      const saved = wishlist.includes(productId);
+      const next = saved ? wishlist.filter((id) => id !== productId) : [...wishlist, productId];
+      setWishlist(next);
+      showToast(
+        saved ? 'Removed from your wishlist.' : 'Saved to your wishlist.',
+        saved ? 'info' : 'success'
+      );
+      if (user && user.role !== 'admin') {
         try {
-          const res = await authService.updateUser(user.id, { wishlist: nextList });
-          if (res?.user) setUser(res.user);
+          await authService.updateUser(user.id, { wishlist: next });
         } catch {
-          // Keeps client wishlist
+          showToast('Your wishlist could not be saved to your account.', 'error');
         }
       }
     },
-    [user, showToast]
+    [wishlist, user, showToast]
   );
 
   const isInWishlist = useCallback(
@@ -360,41 +418,26 @@ export function StoreProvider({ children }) {
     async ({ email, password }) => {
       const res = await authService.login({ email, password });
       if (res?.success && res.user) {
-        setUser(res.user);
-        setAddresses(res.user.addresses || []);
-        if (Array.isArray(res.user.wishlist) && res.user.wishlist.length > 0) {
-          setWishlist(res.user.wishlist);
-        }
-        // Reload session-scoped collections (orders, customers) with the new httpOnly cookie
-        refreshFromDB(false);
+        applyUser(res.user, wishlist);
         showToast(`Welcome back, ${res.user.name.split(' ')[0]}!`);
         return res.user;
       }
       throw new Error(res?.message || 'Invalid login credentials.');
     },
-    [refreshFromDB, showToast]
+    [applyUser, wishlist, showToast]
   );
 
   const register = useCallback(
     async ({ name, email, phone, password }) => {
       const res = await authService.register({ name, email, phone, password });
       if (res?.success && res.user) {
-        setDbConnected(true);
-        setUser(res.user);
-        setAddresses(res.user.addresses || []);
-        // Refresh customers table so Admin immediately sees the new member
-        customerService
-          .getAll()
-          .then((cRes) => {
-            if (cRes?.customers) setCustomers(cRes.customers);
-          })
-          .catch(() => {});
+        applyUser(res.user, wishlist);
         showToast(`Account created! Welcome, ${res.user.name.split(' ')[0]}.`);
         return res.user;
       }
       throw new Error(res?.message || 'Failed to register account.');
     },
-    [showToast]
+    [applyUser, wishlist, showToast]
   );
 
   const logout = useCallback(() => {
@@ -403,174 +446,163 @@ export function StoreProvider({ children }) {
     setAddresses([]);
     setOrders([]);
     setCustomers([]);
+    setWishlist([]); // shared computers: do not leave one customer's list for the next
     showToast('You have signed out safely.', 'info');
   }, [showToast]);
 
   const updateProfile = useCallback(
     async (updates) => {
       if (!user?.id) return;
-      const res = await authService.updateUser(user.id, updates);
-      if (res?.success && res.user) {
+      try {
+        const res = await authService.updateUser(user.id, updates);
         setUser(res.user);
-        showToast('Profile saved to database.');
+        showToast('Your details are saved.');
+      } catch (err) {
+        showToast(err?.response?.data?.message || 'Your details could not be saved.', 'error');
       }
     },
     [user, showToast]
   );
 
   // Saved Addresses CRUD (Persisted to MongoDB User document)
-  const syncAddressesToDB = useCallback(
-    async (nextAddresses) => {
-      setAddresses(nextAddresses);
-      if (user?.id) {
-        try {
-          const res = await authService.updateUser(user.id, { addresses: nextAddresses });
-          if (res?.user) setUser(res.user);
-        } catch (err) {
-          showToast(err?.response?.data?.message || 'Failed to save address to DB.', 'error');
-        }
+  const saveAddresses = useCallback(
+    async (next, message) => {
+      if (!user) return false;
+      try {
+        const res = await authService.updateUser(user.id, { addresses: next });
+        setUser(res.user);
+        setAddresses(res.user.addresses || []);
+        showToast(message);
+        return true;
+      } catch (err) {
+        showToast(err?.response?.data?.message || 'Your address could not be saved.', 'error');
+        return false;
       }
     },
     [user, showToast]
   );
 
   const addAddress = useCallback(
-    async (addr) => {
-      const newAddr = { ...addr, id: `addr-${Date.now()}` };
-      const base = newAddr.isDefault
-        ? addresses.map((a) => ({ ...a, isDefault: false }))
-        : addresses;
-      const next = [newAddr, ...base];
-      await syncAddressesToDB(next);
-      showToast('Saved shipping address to database.');
+    (addr) => {
+      const isDefault = addr.isDefault || addresses.length === 0;
+      const others = isDefault ? addresses.map((a) => ({ ...a, isDefault: false })) : addresses;
+      return saveAddresses(
+        [{ ...addr, isDefault, id: `addr-${Date.now()}` }, ...others],
+        'Address saved.'
+      );
     },
-    [addresses, syncAddressesToDB, showToast]
+    [addresses, saveAddresses]
   );
 
   const removeAddress = useCallback(
-    async (id) => {
-      const next = addresses.filter((a) => a.id !== id);
-      await syncAddressesToDB(next);
-      showToast('Address deleted.', 'info');
-    },
-    [addresses, syncAddressesToDB, showToast]
+    (id) => saveAddresses(addresses.filter((a) => a.id !== id), 'Address removed.'),
+    [addresses, saveAddresses]
   );
 
   const setDefaultAddress = useCallback(
-    async (id) => {
-      const next = addresses.map((a) => ({ ...a, isDefault: a.id === id }));
-      await syncAddressesToDB(next);
-      showToast('Updated default shipping address.');
-    },
-    [addresses, syncAddressesToDB, showToast]
+    (id) =>
+      saveAddresses(
+        addresses.map((a) => ({ ...a, isDefault: a.id === id })),
+        'Default address updated.'
+      ),
+    [addresses, saveAddresses]
   );
 
-  // Place Order (Persisted 100% in MongoDB -> Orders, Products Stock, Coupons, Customers)
+  // Sends what the shopper chose. The server works out prices, stock and the total.
   const placeOrder = useCallback(
-    async (checkoutData) => {
-      const orderId = `ORD-${Math.floor(10000 + Math.random() * 90000)}`;
-      const shippingFormatted = `${checkoutData.address}, ${checkoutData.city}, ${checkoutData.state} ${checkoutData.postalCode}, ${checkoutData.country}`;
-      const billingFormatted = checkoutData.sameAsShipping
-        ? shippingFormatted
-        : `${checkoutData.billingAddress}, ${checkoutData.billingCity} ${checkoutData.billingPostalCode}, ${checkoutData.country}`;
-
-      const now = new Date();
-      const placedAt = now.toLocaleString('en-IN', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      });
-
-      const orderPayload = {
-        id: orderId,
-        customerName: `${checkoutData.firstName} ${checkoutData.lastName}`.trim(),
-        customerEmail: checkoutData.email,
-        customerPhone: checkoutData.phone || '',
-        date: now.toISOString().split('T')[0],
-        placedAt,
-        status: 'Processing',
-        deliveryMethod:
-          shippingMethod === 'express'
-            ? 'DHL Express Air (1–2 Days)'
-            : 'Standard Courier (3–5 Days)',
-        paymentMethod: checkoutData.paymentLabel || checkoutData.paymentMethod,
-        subtotal: cartSubtotal,
-        shipping: shippingCost,
-        discount: discountAmount,
-        couponCode: appliedCoupon?.code || null,
-        total: cartTotal,
-        shippingAddress: shippingFormatted,
-        billingAddress: billingFormatted,
+    async (form) => {
+      const payload = {
+        customerName: `${form.firstName} ${form.lastName}`.trim(),
+        customerEmail: form.email,
+        customerPhone: form.phone,
         addressDetails: {
-          street: checkoutData.address,
-          city: checkoutData.city,
-          state: checkoutData.state,
-          postalCode: checkoutData.postalCode,
-          country: checkoutData.country,
+          street: form.address,
+          city: form.city,
+          state: form.state,
+          postalCode: form.postalCode,
+          country: form.country,
         },
+        billingAddress: form.sameAsShipping
+          ? ''
+          : `${form.billingAddress}, ${form.billingCity} ${form.billingPostalCode}, ${form.country}`,
+        paymentMethod: form.paymentMethod,
+        shippingMethod,
+        couponCode: appliedCoupon && !couponError ? appliedCoupon.code : '',
+        expectedTotal: cartTotal,
         items: cart.map((item) => ({
           productId: item.id,
-          slug: item.slug,
-          brand: item.brand,
-          name: item.name,
-          price: item.price,
           quantity: item.quantity,
           selectedSize: item.selectedSize,
           selectedColor: item.selectedColor,
-          image: item.image,
         })),
       };
 
-      const res = await orderService.createOrder(orderPayload);
-      if (!res?.success || !res.order) {
-        throw new Error(res?.message || 'Failed to save order to MongoDB.');
+      try {
+        const res = await orderService.createOrder(payload);
+        trackEvent('purchase', {
+          transactionId: res.order.id,
+          value: res.order.total,
+          shipping: res.order.shipping,
+          coupon: res.order.couponCode,
+          items: cart,
+        });
+        clearCart();
+        if (user && user.role !== 'admin') loadOrders();
+        refreshCatalog();
+        return { order: res.order, emailed: res.emailed };
+      } catch (err) {
+        if (err?.response?.status === 409) refreshCatalog(); // show current prices and stock
+        throw new Error(
+          err?.response?.data?.message || 'Your order could not be placed. Please try again.'
+        );
       }
-
-      setDbConnected(true);
-      clearCart();
-      // Refresh products, orders, customers, coupons from MongoDB so stock & KPIs stay 100% accurate
-      await refreshFromDB(false);
-      showToast(`Order ${res.order.id} saved to MongoDB!`);
-      return res.order;
     },
     [
       cart,
-      cartSubtotal,
-      shippingCost,
-      discountAmount,
       cartTotal,
       appliedCoupon,
+      couponError,
       shippingMethod,
+      user,
       clearCart,
-      refreshFromDB,
-      showToast,
+      loadOrders,
+      refreshCatalog,
     ]
   );
 
-  // Add Customer Review on Product Details Page (Saved to MongoDB)
-  const addProductReview = useCallback(
-    async (productId, reviewInput) => {
-      const target = products.find((p) => p.id === productId);
-      if (!target) return;
-
+  const cancelOrder = useCallback(
+    async (orderId) => {
       try {
-        const res = await productService.addReview(productId, {
-          author: reviewInput.author || user?.name || 'Verified Client',
-          rating: Number(reviewInput.rating) || 5,
-          title: reviewInput.title,
-          comment: reviewInput.comment,
-        });
-        if (res?.success && res.product) {
-          setProducts((prev) => prev.map((p) => (p.id === productId ? res.product : p)));
-          showToast('Thank you! Your review has been saved.');
-        }
+        const res = await orderService.cancel(orderId);
+        setOrders((prev) => prev.map((o) => (o.id === orderId ? res.order : o)));
+        showToast(`Order ${orderId} is cancelled.`);
       } catch (err) {
-        showToast(err?.response?.data?.message || 'Could not save your review.', 'error');
+        showToast(err?.response?.data?.message || 'This order could not be cancelled.', 'error');
       }
     },
-    [products, user, showToast]
+    [showToast]
+  );
+
+  // Returns the updated product, or null when the review was refused
+  const addProductReview = useCallback(
+    async (productId, review) => {
+      try {
+        const res = await productService.addReview(productId, review);
+        setProducts((prev) =>
+          prev.map((p) =>
+            p.id === productId
+              ? { ...p, rating: res.product.rating, reviewsCount: res.product.reviewsCount }
+              : p
+          )
+        );
+        showToast('Thank you. Your review is published.');
+        return res.product;
+      } catch (err) {
+        showToast(err?.response?.data?.message || 'Could not save your review.', 'error');
+        return null;
+      }
+    },
+    [showToast]
   );
 
   // =========================================================================
@@ -589,12 +621,12 @@ export function StoreProvider({ children }) {
         if (res?.success && res.product) {
           setDbConnected(true);
           setProducts((prev) => [res.product, ...prev]);
-          showToast(`Product "${res.product.name}" saved to MongoDB!`);
+          showToast(`Product "${res.product.name}" saved.`);
           return res.product;
         }
       } catch (err) {
         showToast(
-          err?.response?.data?.message || 'MongoDB error: could not create product.',
+          err?.response?.data?.message || 'Could not create product.',
           'error'
         );
         throw err;
@@ -615,12 +647,12 @@ export function StoreProvider({ children }) {
           setProducts((prev) =>
             prev.map((p) => (p.id === id || p.slug === res.product.slug ? res.product : p))
           );
-          showToast('Product updated in MongoDB.');
+          showToast('Product updated.');
           return res.product;
         }
       } catch (err) {
         showToast(
-          err?.response?.data?.message || 'MongoDB error: could not update product.',
+          err?.response?.data?.message || 'Could not update product.',
           'error'
         );
       } finally {
@@ -637,11 +669,11 @@ export function StoreProvider({ children }) {
         const res = await productService.remove(id);
         if (res?.success) {
           setProducts((prev) => prev.filter((p) => p.id !== id));
-          showToast('Product deleted from MongoDB.', 'info');
+          showToast('Product deleted.', 'info');
         }
       } catch (err) {
         showToast(
-          err?.response?.data?.message || 'MongoDB error: could not delete product.',
+          err?.response?.data?.message || 'Could not delete product.',
           'error'
         );
       } finally {
@@ -659,12 +691,12 @@ export function StoreProvider({ children }) {
         if (res?.success && res.category) {
           setDbConnected(true);
           setCategories((prev) => [...prev, res.category]);
-          showToast(`Category "${res.category.name}" saved to MongoDB!`);
+          showToast(`Category "${res.category.name}" saved.`);
           return res.category;
         }
       } catch (err) {
         showToast(
-          err?.response?.data?.message || 'MongoDB error: could not create category.',
+          err?.response?.data?.message || 'Could not create category.',
           'error'
         );
         throw err;
@@ -691,11 +723,11 @@ export function StoreProvider({ children }) {
               )
             );
           }
-          showToast('Category updated in MongoDB.');
+          showToast('Category updated.');
         }
       } catch (err) {
         showToast(
-          err?.response?.data?.message || 'MongoDB error: could not update category.',
+          err?.response?.data?.message || 'Could not update category.',
           'error'
         );
       } finally {
@@ -712,11 +744,11 @@ export function StoreProvider({ children }) {
         const res = await categoryService.remove(id);
         if (res?.success) {
           setCategories((prev) => prev.filter((c) => c.id !== id));
-          showToast('Category deleted from MongoDB.', 'info');
+          showToast('Category deleted.', 'info');
         }
       } catch (err) {
         showToast(
-          err?.response?.data?.message || 'MongoDB error: could not delete category.',
+          err?.response?.data?.message || 'Could not delete category.',
           'error'
         );
       } finally {
@@ -727,17 +759,17 @@ export function StoreProvider({ children }) {
   );
 
   const updateOrderStatus = useCallback(
-    async (orderId, status) => {
+    async (orderId, status, tracking = {}) => {
       setDbSyncing(true);
       try {
-        const res = await orderService.updateStatus(orderId, status);
+        const res = await orderService.update(orderId, { status, ...tracking });
         if (res?.success && res.order) {
           setOrders((prev) => prev.map((o) => (o.id === orderId ? res.order : o)));
-          showToast(`Order ${orderId} updated to ${status} in MongoDB.`);
+          showToast(`Order ${orderId} updated.`);
         }
       } catch (err) {
         showToast(
-          err?.response?.data?.message || 'MongoDB error: could not update order.',
+          err?.response?.data?.message || 'Could not update order.',
           'error'
         );
       } finally {
@@ -754,11 +786,11 @@ export function StoreProvider({ children }) {
         const res = await orderService.remove(orderId);
         if (res?.success) {
           setOrders((prev) => prev.filter((o) => o.id !== orderId));
-          showToast(`Order ${orderId} deleted from MongoDB.`, 'info');
+          showToast(`Order ${orderId} deleted.`, 'info');
         }
       } catch (err) {
         showToast(
-          err?.response?.data?.message || 'MongoDB error: could not delete order.',
+          err?.response?.data?.message || 'Could not delete order.',
           'error'
         );
       } finally {
@@ -775,11 +807,11 @@ export function StoreProvider({ children }) {
         const res = await couponService.create(couponData);
         if (res?.success && res.coupon) {
           setCoupons((prev) => [res.coupon, ...prev]);
-          showToast(`Coupon ${res.coupon.code} saved to MongoDB!`);
+          showToast(`Coupon ${res.coupon.code} saved.`);
         }
       } catch (err) {
         showToast(
-          err?.response?.data?.message || 'MongoDB error: could not create coupon.',
+          err?.response?.data?.message || 'Could not create coupon.',
           'error'
         );
       } finally {
@@ -798,11 +830,11 @@ export function StoreProvider({ children }) {
         const res = await couponService.update(id, { active: !target.active });
         if (res?.success && res.coupon) {
           setCoupons((prev) => prev.map((c) => (c.id === id ? res.coupon : c)));
-          showToast(`Coupon ${res.coupon.code} updated in MongoDB.`);
+          showToast(`Coupon ${res.coupon.code} updated.`);
         }
       } catch (err) {
         showToast(
-          err?.response?.data?.message || 'MongoDB error: could not update coupon.',
+          err?.response?.data?.message || 'Could not update coupon.',
           'error'
         );
       } finally {
@@ -819,11 +851,11 @@ export function StoreProvider({ children }) {
         const res = await couponService.remove(id);
         if (res?.success) {
           setCoupons((prev) => prev.filter((c) => c.id !== id));
-          showToast('Coupon deleted from MongoDB.', 'info');
+          showToast('Coupon deleted.', 'info');
         }
       } catch (err) {
         showToast(
-          err?.response?.data?.message || 'MongoDB error: could not delete coupon.',
+          err?.response?.data?.message || 'Could not delete coupon.',
           'error'
         );
       } finally {
@@ -840,11 +872,11 @@ export function StoreProvider({ children }) {
         const res = await customerService.remove(id);
         if (res?.success) {
           setCustomers((prev) => prev.filter((c) => c.id !== id));
-          showToast('Customer deleted from MongoDB.', 'info');
+          showToast('Customer deleted.', 'info');
         }
       } catch (err) {
         showToast(
-          err?.response?.data?.message || 'MongoDB error: could not delete customer.',
+          err?.response?.data?.message || 'Could not delete customer.',
           'error'
         );
       } finally {
@@ -861,11 +893,11 @@ export function StoreProvider({ children }) {
         const res = await settingService.update(nextSettings);
         if (res?.success && res.settings) {
           setSettings((prev) => ({ ...prev, ...res.settings }));
-          showToast('Store settings saved to MongoDB!');
+          showToast('Store settings saved.');
         }
       } catch (err) {
         showToast(
-          err?.response?.data?.message || 'MongoDB error: could not save settings.',
+          err?.response?.data?.message || 'Could not save settings.',
           'error'
         );
       } finally {
@@ -889,16 +921,15 @@ export function StoreProvider({ children }) {
         setCustomers(res.customers || []);
         if (res.settings) setSettings((prev) => ({ ...prev, ...res.settings }));
         showToast(
-          `Seeded MongoDB! (${res.categories?.length || 0} categories, ${
+          `Demo data added (${res.categories?.length || 0} categories, ${
             res.products?.length || 0
           } products, ${res.coupons?.length || 0} coupons)`
         );
       }
     } catch (err) {
-      setDbConnected(false);
       showToast(
         err?.response?.data?.message ||
-          'Cannot connect to MongoDB. Configure MONGODB_URI in .env.local.',
+          'Demo data could not be added.',
         'error'
       );
     } finally {
@@ -928,6 +959,7 @@ export function StoreProvider({ children }) {
       baseShippingCost,
       discountAmount,
       cartTotal,
+      couponError,
       appliedCoupon,
       shippingMethod,
       setShippingMethod,
@@ -941,6 +973,7 @@ export function StoreProvider({ children }) {
       toggleWishlist,
       isInWishlist,
       user,
+      authReady,
       login,
       register,
       logout,
@@ -950,6 +983,7 @@ export function StoreProvider({ children }) {
       removeAddress,
       setDefaultAddress,
       placeOrder,
+      cancelOrder,
       addProductReview,
       // Admin MongoDB CRUD
       addProduct,
@@ -997,6 +1031,7 @@ export function StoreProvider({ children }) {
       baseShippingCost,
       discountAmount,
       cartTotal,
+      couponError,
       appliedCoupon,
       shippingMethod,
       addToCart,
@@ -1009,6 +1044,7 @@ export function StoreProvider({ children }) {
       toggleWishlist,
       isInWishlist,
       user,
+      authReady,
       login,
       register,
       logout,
@@ -1018,6 +1054,7 @@ export function StoreProvider({ children }) {
       removeAddress,
       setDefaultAddress,
       placeOrder,
+      cancelOrder,
       addProductReview,
       addProduct,
       updateProduct,

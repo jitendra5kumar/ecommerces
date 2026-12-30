@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
+import { StoreImage } from '@/components/ui/StoreImage';
 import {
   ArrowLeft,
   MapPin,
@@ -27,12 +27,21 @@ import { formatPrice } from '@/utils/formatters';
 const TIMELINE_STEPS = ['Pending', 'Processing', 'Shipped', 'Delivered'];
 
 export function AdminOrderDetailClient({ orderId }) {
-  const { orders, updateOrderStatus, showToast, hydrated } = useStore();
+  const { orders, updateOrderStatus, showToast, dbSyncing } = useStore();
+  const [tracking, setTracking] = useState({ trackingCarrier: '', trackingNumber: '' });
 
   const order = useMemo(
     () => orders.find((o) => o.id === orderId) || null,
     [orders, orderId]
   );
+
+  useEffect(() => {
+    if (!order) return;
+    setTracking({
+      trackingCarrier: order.trackingCarrier || '',
+      trackingNumber: order.trackingNumber || '',
+    });
+  }, [order]);
 
   const statusColorClass = (status) => {
     const map = {
@@ -52,7 +61,7 @@ export function AdminOrderDetailClient({ orderId }) {
     showToast('Shipping address copied to clipboard!');
   };
 
-  if (!hydrated) {
+  if (!order && dbSyncing) {
     return (
       <div className="min-h-screen bg-[#F4F5F7] flex items-center justify-center">
         <div className="w-9 h-9 rounded-full border-2 border-slate-200 border-t-slate-900 animate-spin" />
@@ -114,7 +123,7 @@ export function AdminOrderDetailClient({ orderId }) {
             </button>
             <Link
               href="/"
-              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-[#B8502E] transition-colors whitespace-nowrap"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-gold-deep transition-colors whitespace-nowrap"
             >
               <Store className="w-3.5 h-3.5" /> Live Store <ArrowUpRight className="w-3 h-3" />
             </Link>
@@ -221,6 +230,35 @@ export function AdminOrderDetailClient({ orderId }) {
           )}
         </section>
 
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            updateOrderStatus(order.id, order.status, tracking);
+          }}
+          className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-6 flex flex-col sm:flex-row sm:items-end gap-4 print:hidden"
+        >
+          {[
+            ['trackingCarrier', 'Courier'],
+            ['trackingNumber', 'Tracking number'],
+          ].map(([key, label]) => (
+            <label key={key} className="flex-1 text-xs font-bold text-slate-600">
+              {label}
+              <input
+                value={tracking[key]}
+                onChange={(e) => setTracking((prev) => ({ ...prev, [key]: e.target.value }))}
+                className="mt-1 w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-normal outline-none focus:border-slate-900"
+              />
+            </label>
+          ))}
+          <button
+            type="submit"
+            disabled={dbSyncing}
+            className="px-5 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+          >
+            Save tracking
+          </button>
+        </form>
+
         {/* 3-Column Customer, Shipping Address & Billing/Payment */}
         <section className="grid grid-cols-1 md:grid-cols-3 gap-5">
           {/* Customer Profile */}
@@ -236,7 +274,7 @@ export function AdminOrderDetailClient({ orderId }) {
                 <h2 className="text-sm font-bold text-slate-900 truncate">
                   {order.customerName}
                 </h2>
-                <p className="text-xs text-slate-500">Verified Client</p>
+                <p className="text-xs text-slate-500">{order.userId ? 'Has an account' : 'Ordered as a guest'}</p>
               </div>
             </div>
             <div className="space-y-2 text-xs text-slate-600 pt-2 border-t border-slate-100">
@@ -255,7 +293,7 @@ export function AdminOrderDetailClient({ orderId }) {
           <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-6 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] uppercase tracking-wider text-slate-400 font-bold flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-[#B8502E]" /> Shipping Address
+                <MapPin className="w-3.5 h-3.5 text-gold-deep" /> Shipping Address
               </span>
               <button
                 type="button"
@@ -291,7 +329,10 @@ export function AdminOrderDetailClient({ orderId }) {
             <div className="space-y-2 pt-1">
               <p className="flex items-center gap-2.5 text-slate-800 font-semibold">
                 <CreditCard className="w-4 h-4 text-slate-400 shrink-0" />
-                <span>{order.paymentMethod}</span>
+                <span>
+                  {order.paymentMethod}
+                  {order.paymentStatus ? `, ${order.paymentStatus.toLowerCase()}` : ''}
+                </span>
               </p>
               <p className="flex items-center gap-2.5 text-slate-700">
                 <Truck className="w-4 h-4 text-slate-400 shrink-0" />
@@ -324,10 +365,9 @@ export function AdminOrderDetailClient({ orderId }) {
                 <div key={idx} className="px-6 py-4 flex items-center gap-4 hover:bg-slate-50/70">
                   {it.image && (
                     <div className="relative w-14 h-18 rounded-xl overflow-hidden bg-slate-100 border border-slate-200/60 shrink-0">
-                      <Image
+                      <StoreImage
                         src={it.image}
                         alt={it.name}
-                        fill
                         sizes="56px"
                         className="object-cover"
                       />

@@ -21,6 +21,10 @@ function needsAdmin(pathname, method) {
   if (pathname === '/api/coupons' || pathname.startsWith('/api/coupons/')) {
     return method !== 'GET';
   }
+  if (pathname === '/api/newsletter') return method !== 'POST';
+  // Customers track and cancel their own orders; those routes check ownership themselves.
+  if (pathname === '/api/orders/track') return false;
+  if (/^\/api\/orders\/[^/]+\/cancel$/.test(pathname)) return false;
   // Single order endpoints (view / change status / delete) are admin only
   if (pathname.startsWith('/api/orders/')) return true;
 

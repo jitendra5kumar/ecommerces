@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
 import Category from '@/models/Category';
 import { slugify } from '@/utils/formatters';
+import { requireAdmin, serverError } from '@/lib/http';
+import { refreshCatalog } from '@/lib/catalog';
 
 export async function GET() {
   try {
@@ -13,16 +15,13 @@ export async function GET() {
       categories: docs.map((d) => d.toJSON()),
     });
   } catch (err) {
-    return NextResponse.json({
-      success: false,
-      dbConnected: false,
-      dbError: err.message,
-      categories: [],
-    });
+    return serverError(err);
   }
 }
 
 export async function POST(request) {
+  const denied = await requireAdmin(request);
+  if (denied) return denied;
   try {
     const body = await request.json();
     if (!body?.name?.trim()) {
@@ -49,14 +48,12 @@ export async function POST(request) {
       featured: body.featured !== undefined ? Boolean(body.featured) : true,
     });
 
+    refreshCatalog();
     return NextResponse.json(
       { success: true, dbConnected: true, category: created.toJSON() },
       { status: 201 }
     );
   } catch (err) {
-    return NextResponse.json(
-      { success: false, dbConnected: false, message: err.message },
-      { status: 500 }
-    );
+    return serverError(err);
   }
 }

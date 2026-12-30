@@ -8,13 +8,13 @@ export function ProductGridSkeleton({ count = 8 }) {
       {Array.from({ length: count }).map((_, idx) => (
         <div
           key={idx}
-          className="bg-white rounded-2xl border border-[#E6E1D9] overflow-hidden animate-pulse"
+          className="bg-white border border-beige overflow-hidden animate-pulse"
         >
-          <div className="aspect-4/5 bg-[#EFECE6]" />
+          <div className="aspect-4/5 bg-sand" />
           <div className="p-4 space-y-2.5">
-            <div className="h-3 bg-[#EFECE6] rounded w-1/3" />
-            <div className="h-4 bg-[#EFECE6] rounded w-4/5" />
-            <div className="h-4 bg-[#EFECE6] rounded w-1/4" />
+            <div className="h-3 bg-sand rounded w-1/3" />
+            <div className="h-4 bg-sand rounded w-4/5" />
+            <div className="h-4 bg-sand rounded w-1/4" />
           </div>
         </div>
       ))}
@@ -25,8 +25,8 @@ export function ProductGridSkeleton({ count = 8 }) {
 export function PageLoader({ label = 'Curating collection...' }) {
   return (
     <div className="min-h-[50vh] flex flex-col items-center justify-center gap-4 py-16">
-      <div className="w-10 h-10 rounded-full border-2 border-[#E6E1D9] border-t-[#121212] animate-spin" />
-      <p className="text-xs uppercase tracking-[0.2em] text-[#66625B]">{label}</p>
+      <div className="w-10 h-10 rounded-full border-2 border-beige border-t-charcoal animate-spin" />
+      <p className="text-xs uppercase tracking-[0.2em] text-muted">{label}</p>
     </div>
   );
 }
